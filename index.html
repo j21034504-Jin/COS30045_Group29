@@ -15,6 +15,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
   <link rel="icon" type="image/png" href="assets/img/logo.png">
+  <!-- Apply the saved light/dark theme before the page paints -->
+  <script>try { var t = localStorage.getItem("g29-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <link rel="stylesheet" href="assets/css/style.css">
   <!-- Page-only styles (style.css is shared and not edited) -->
   <style>
@@ -75,6 +77,7 @@
           <li><a href="how.html" data-page="how">How</a></li>
           <li><a href="where.html" data-page="where">Where</a></li>
           <li><a href="time.html" data-page="time">Over time</a></li>
+          <li><a href="dashboard.html" data-page="dashboard">Dashboard</a></li>
           <li><a href="about.html" data-page="about">About</a></li>
         </ul>
       </nav>
@@ -107,12 +110,29 @@
       </article>
     </section>
 
+    <section class="cta" aria-labelledby="cta-title">
+      <div>
+        <h2 id="cta-title">Explore it your way</h2>
+        <p>Follow the story page by page, or jump into the dashboard and ask your own questions of all 410,884 hospitalisations.</p>
+        <a class="btn" href="dashboard.html">Open the dashboard →</a>
+        <button type="button" class="btn-ghost" data-tour>Take the tour</button>
+      </div>
+      <ul aria-label="What you can do on this site">
+          <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><div><strong>Dashboard with filters</strong><span class="t">Every chart on one screen. Pick years, road user or sex and it all updates.</span></div></li>
+          <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg></span><div><strong>Hover or tap for exact numbers</strong><span class="t">Every bar, point and state shows its real count and bed days.</span></div></li>
+          <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg></span><div><strong>Play the map</strong><span class="t">Watch each state change from 2011 to 2021 on the Where page.</span></div></li>
+          <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><div><strong>Light or dark theme</strong><span class="t">Use the switch in the top right. Every page remembers your choice.</span></div></li>
+          <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><div><strong>Keyboard and screen reader friendly</strong><span class="t">Tab to any chart part and press Enter. Colours are safe for colour blindness.</span></div></li>
+      </ul>
+    </section>
+
     <h2 class="section-title">Explore the story</h2>
     <section class="page-cards" aria-label="Pages of this site">
       <a class="card page-card" href="who.html"><h3>Who</h3><p>First Nations hospitalisations rose 89% in ten years, against 15% for non-Indigenous Australians.</p><span class="go">See who is hurt →</span></a>
       <a class="card page-card" href="how.html"><h3>How</h3><p>Motorcyclists and pedal cyclists make up 41% of hospitalisations, more than car drivers (33%).</p><span class="go">See how people are hurt →</span></a>
       <a class="card page-card" href="where.html"><h3>Where</h3><p>Queensland's count rose 65% and passed New South Wales in 2020.</p><span class="go">See where it happens →</span></a>
       <a class="card page-card" href="time.html"><h3>Over time</h3><p>Cyclist injuries jumped 14% to a record 8,332 in 2020, the year total hospitalisations fell.</p><span class="go">See the trends →</span></a>
+      <a class="card page-card" href="dashboard.html"><h3>Dashboard</h3><p>All the charts on one screen, with filters for years, road user and sex.</p><span class="go">Open the dashboard →</span></a>
       <a class="card page-card" href="about.html"><h3>About</h3><p>Where the data comes from, how it was cleaned, and what it cannot tell you.</p><span class="go">Read about the data →</span></a>
     </section>
   </main>
