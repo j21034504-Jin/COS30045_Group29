@@ -80,7 +80,7 @@ a  { color: var(--c-main); }
 
 /* ---------- Chart cards ---------- */
 .chart-grid { display: grid; gap: var(--gap); padding: 16px 0 48px; }
-.chart-grid.two { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.chart-grid.two { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
 
 .card {
   background: var(--c-surface);
@@ -176,4 +176,110 @@ h2 { font-weight: 700; letter-spacing: -0.03em; font-size: 1.8rem; }
 
 @media (max-width: 640px) {
   .page-intro { padding: 56px 0 40px; }
+}
+/* ---------- Light theme (switch in the top right, saved for every page) ----------
+   Same tokens as the dark theme, so every chart and card follows. All text pairs pass WCAG AA. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-main: #0066CC;       /* 5.6:1 on white */
+  --c-highlight: #D70045;  /* 5.3:1 on white */
+  --c-muted: #86868B;      /* 3.6:1, fine for lines and bars */
+  --c-bg: #F5F5F7;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #E8E8ED;
+  --c-text: #1D1D1F;
+  --c-text-soft: #6E6E73;  /* 5.1:1 on white */
+  --c-border: #D2D2D7;
+  --c-header: rgba(245, 245, 247, 0.8);
+}
+:root[data-theme="light"] .site-header { border-bottom-color: rgba(0, 0, 0, 0.08); }
+:root[data-theme="light"] h1 .hl { background-image: linear-gradient(90deg, #D70045, #8944AB); }
+:root[data-theme="light"] .card, :root[data-theme="light"] .kpi { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
+body { transition: background-color 0.25s, color 0.25s; }
+
+/* Theme switch button, added to the header by common.js */
+.site-header .container { flex-wrap: nowrap; }
+.site-nav { margin-left: auto; min-width: 0; }
+.theme-toggle {
+  flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px;
+  border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface);
+  color: var(--c-text); cursor: pointer; padding: 0;
+}
+.theme-toggle:hover { background: var(--c-surface-2); }
+.theme-toggle svg { width: 18px; height: 18px; }
+.theme-toggle .sun { display: none; }
+:root[data-theme="light"] .theme-toggle .sun { display: block; }
+:root[data-theme="light"] .theme-toggle .moon { display: none; }
+@media (max-width: 860px) {
+  .site-header .container { flex-wrap: wrap; }
+  .brand { flex: 1 1 0; min-width: 0; }
+  .site-nav { order: 3; width: 100%; margin-left: 0; }
+  .theme-toggle { margin-left: auto; }
+}
+
+/* ---------- Call to action card (Home) ---------- */
+.cta {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; align-items: center;
+  background: var(--c-surface); border-radius: var(--radius); padding: 40px; margin: 8px 0 48px;
+}
+.cta h2 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); }
+.cta p { color: var(--c-text-soft); }
+.cta .btn {
+  display: inline-block; margin-top: 8px; padding: 12px 22px; border-radius: 999px;
+  background: var(--c-main); color: #000; font-weight: 600; text-decoration: none;
+}
+:root[data-theme="light"] .cta .btn { color: #fff; }
+.cta .btn:hover { filter: brightness(1.1); }
+.cta ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cta li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
+.cta li .ico {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--c-surface-2); color: var(--c-main);
+}
+.cta li .ico svg { width: 18px; height: 18px; }
+.cta li strong { display: block; color: var(--c-text); font-size: 0.98rem; }
+.cta li span.t { color: var(--c-text-soft); font-size: 0.9rem; }
+@media (max-width: 760px) { .cta { grid-template-columns: 1fr; padding: 24px; } }
+
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }
+
+/* ---------- First-visit welcome tour (common.js) ---------- */
+.tour-spot {
+  position: fixed; z-index: 90; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62); outline: 2px solid var(--c-main);
+  transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+}
+.tour-spot.full { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border-radius: 0; outline: none; box-shadow: none; background: rgba(0, 0, 0, 0.62); }
+.tour-box {
+  position: fixed; z-index: 91; width: min(360px, calc(100vw - 16px));
+  background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border);
+  border-radius: 18px; padding: 20px 22px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.tour-box.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); padding: 28px; }
+.tour-box h2 { font-size: 1.25rem; margin-bottom: 8px; }
+.tour-box.center h2 { font-size: 1.6rem; }
+.tour-box p { color: var(--c-text-soft); font-size: 0.95rem; }
+.tour-box .tour-count { font-size: 0.75rem; font-weight: 600; color: var(--c-highlight); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+.tour-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 14px; }
+.tour-actions button { font: inherit; font-size: 0.9rem; border-radius: 999px; padding: 8px 16px; cursor: pointer; border: 1px solid var(--c-border); background: none; color: var(--c-text); }
+.tour-actions .tour-skip { margin-right: auto; border: none; color: var(--c-text-soft); padding-left: 0; }
+.tour-actions .tour-next { background: var(--c-main); border-color: var(--c-main); color: #000; font-weight: 600; }
+:root[data-theme="light"] .tour-actions .tour-next { color: #fff; }
+.tour-replay { font: inherit; font-size: 0.85rem; background: none; border: none; padding: 0; color: var(--c-main); cursor: pointer; text-decoration: underline; }
+.cta .btn-ghost { display: inline-block; margin: 8px 0 0 8px; padding: 12px 22px; border-radius: 999px; border: 1px solid var(--c-border); background: none; color: var(--c-text); font: inherit; font-weight: 600; cursor: pointer; }
+.cta .btn-ghost:hover { background: var(--c-surface-2); }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+
+/* ---------- Less scrolling (Standup 2 feedback) ----------
+   Smaller hero and tighter cards on every page. Same content, about a screen less scrolling. */
+.page-intro { padding: 56px 0 28px; }
+.page-intro .lead { font-size: 1.15rem; }
+h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); }
+.card { padding: 24px; }
+.chart-grid { padding: 8px 0 32px; gap: 20px; }
+.kpi { padding: 20px; }
+.section-title { margin-top: 16px; }
+@media (max-width: 640px) {
+  .page-intro { padding: 32px 0 16px; }
+  .card { padding: 18px; }
 }

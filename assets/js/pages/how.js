@@ -152,10 +152,10 @@
   /* ================= Hit by what ================= */
   const CP_GROUPS = ["Car, pick-up truck or van", "Fixed or stationary object", "Non-collision transport accident", "Other"];
   const CP_COLOUR = {
-    "Car, pick-up truck or van": colours.main,
+    get "Car, pick-up truck or van"() { return colours.main; }, // getters so a theme switch recolours
     "Fixed or stationary object": colours.categories[1],
-    "Non-collision transport accident": colours.highlight,
-    Other: colours.muted,
+    get "Non-collision transport accident"() { return colours.highlight; },
+    get Other() { return colours.muted; },
   };
   const hit = { year: null, sort: "total" };
 

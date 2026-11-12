@@ -269,7 +269,7 @@
   const remoteEl = "#chart-remoteness";
   let remoteMode = "index";
   const AREAS = ["Major Cities", "Regional", "Remote"];
-  const AREA_COLOUR = { "Major Cities": colours.main, Regional: colours.muted, Remote: colours.highlight };
+  const AREA_COLOUR = { get "Major Cities"() { return colours.main; }, get Regional() { return colours.muted; }, get Remote() { return colours.highlight; } };
   const byArea = d3.group(remoteRows, (d) => d.remoteness);
   const remoteBase = new Map(AREAS.map((a) => [a, byArea.get(a).find((d) => d.Year === FIRST).Hospitalisations]));
   const valueOf = (d) => (remoteMode === "index" ? (d.Hospitalisations / remoteBase.get(d.remoteness)) * 100 : d.Hospitalisations);

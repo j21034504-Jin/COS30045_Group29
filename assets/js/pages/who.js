@@ -10,7 +10,7 @@
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DURATION = reduceMotion ? 0 : 600;
-  const SEX_COLOUR = { Male: colours.main, Female: colours.categories[1] }; // blue and orange: colour-blind safe pair
+  const SEX_COLOUR = { get Male() { return colours.main; }, Female: colours.categories[1] }; // blue and orange: colour-blind safe pair
   const SEX_NAME = { Male: "Men", Female: "Women" };
   const dash = (s) => String(s).replace("-", "–"); // "17-25" -> "17–25" for display
   const yearText = (y) => (y == null ? "2011–2021" : y);
@@ -201,7 +201,7 @@
   /* ================= First Nations growth ================= */
   const AREAS = ["Major Cities", "Regional", "Remote"];
   const GROUPS = ["First Nations people", "Non-Indigenous"];
-  const GROUP_COLOUR = { "First Nations people": colours.highlight, "Non-Indigenous": colours.muted };
+  const GROUP_COLOUR = { get "First Nations people"() { return colours.highlight; }, get "Non-Indigenous"() { return colours.muted; } };
   const GROUP_SHORT = { "First Nations people": "First Nations", "Non-Indigenous": "Non-Indigenous" };
   const fnYears = Array.from(new Set(fnRows.map((d) => d.Year))).sort(d3.ascending);
   const FIRST = fnYears[0];
