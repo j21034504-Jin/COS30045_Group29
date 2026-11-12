@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
   <link rel="icon" type="image/svg+xml" href="assets/img/logo.png">
+  <!-- Apply the saved light/dark theme before the page paints -->
+  <script>try { var t = localStorage.getItem("g29-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <link rel="stylesheet" href="assets/css/style.css">
   <style>
     /* About page only: readable text columns and reference list */
@@ -23,7 +25,10 @@
     .team .card { padding: 24px; }
     .team h3 { margin-bottom: 4px; }
     .team p { color: var(--c-text-soft); margin: 0; font-size: 0.95rem; }
-    .about-grid { display: grid; gap: var(--gap); padding: 16px 0 48px; }
+    .about-grid { display: grid; gap: 20px; padding: 8px 0 40px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .about-grid > * { min-width: 0; }
+    .about-grid > section { grid-column: 1 / -1; }
+    @media (max-width: 860px) { .about-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 
@@ -41,6 +46,7 @@
           <li><a href="how.html" data-page="how">How</a></li>
           <li><a href="where.html" data-page="where">Where</a></li>
           <li><a href="time.html" data-page="time">Over time</a></li>
+          <li><a href="dashboard.html" data-page="dashboard">Dashboard</a></li>
           <li><a href="about.html" data-page="about">About</a></li>
         </ul>
       </nav>
