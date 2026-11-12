@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!--
+  dashboard.html — Dashboard page: every main chart on one screen with shared filters.
+  Owner: Chong Jin Cheng. Made from template.html.
+  GenAI note: template generated with Claude (Anthropic) and reviewed by Group 29.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Not Just Fatalities: road crash hospitalisations in Australia, 2011–2021. COS30045 Group 29.">
+
+  <title>Dashboard | Not Just Fatalities</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <link rel="icon" type="image/png" href="assets/img/logo.png">
+  <!-- Apply the saved light/dark theme before the page paints -->
+  <script>try { var t = localStorage.getItem("g29-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <link rel="stylesheet" href="assets/css/style.css">
+    <!-- Page-only styles -->
+  <style>
+    .page-intro { padding: 36px 0 16px; }
+    .page-intro .lead { font-size: 1.1rem; }
+    .seg { display: inline-flex; background: var(--c-surface-2); border-radius: 999px; padding: 3px; gap: 2px; }
+    .seg button { font: inherit; font-size: 0.85rem; border: none; background: none; color: var(--c-text-soft); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); font-weight: 600; }
+
+    /* Filters sit under each chart title */
+    .card-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 10px; }
+    .ctl { display: inline-flex; align-items: center; gap: 6px; }
+    .ctl label { font-size: 0.78rem; color: var(--c-text-soft); }
+    .ctl select {
+      font: inherit; font-size: 0.82rem; padding: 4px 8px; border: 1px solid var(--c-border); border-radius: 8px;
+      background: var(--c-surface-2); color: var(--c-text); max-width: 150px;
+    }
+    .seg button { font-size: 0.8rem; padding: 4px 10px; }
+    .how-to { margin: 0 auto 8px; max-width: 760px; color: var(--c-text-soft); font-size: 0.92rem; }
+    .how-to summary { cursor: pointer; color: var(--c-main); text-align: center; font-weight: 600; }
+    .how-to ul { margin: 10px 0 0; padding-left: 1.1em; }
+    .how-to strong { color: var(--c-text); }
+    .kpi-card { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 16px 24px; align-items: center; }
+    .kpi-card h2 { margin: 0; }
+    .kpi-card .kpi-row { grid-column: auto; }
+    .kpi-card .kpi { background: var(--c-surface-2); padding: 14px; }
+    .kpi-card .kpi .value { font-size: 1.8rem; }
+    .kpi-card .kpi .label { min-height: 0; font-size: 0.82rem; }
+    /* Dashboard grid: 12 columns on desktop, one column on phones */
+    .dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; padding: 8px 0 40px; }
+    .dash > * { min-width: 0; }
+    .dash .kpi-row { grid-column: 1 / -1; }
+    .dash .card { padding: 18px 20px; }
+    .dash .card h2 { font-size: 1.15rem; letter-spacing: -0.01em; margin-bottom: 4px; }
+    .dash .card .question { font-size: 0.85rem; margin-bottom: 8px; }
+    .span-8 { grid-column: span 8; } .span-6 { grid-column: span 6; } .span-4 { grid-column: span 4; } .span-12 { grid-column: 1 / -1; }
+    .dash .chart { min-height: 0; }
+    .uses { display: none; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; }
+    .uses li { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--c-surface-2); color: var(--c-text-soft); }
+    .off { font-size: 0.8rem; color: var(--c-text-soft); margin: 6px 0 0; min-height: 1em; }
+    .off:empty { display: none; }
+    .kpi .value { font-variant-numeric: tabular-nums; }
+    .kpi .label { min-height: 2.6em; }
+
+    .chart .grid line { stroke: var(--c-surface-2); }
+    .chart .grid .domain { display: none; }
+    .chart svg text.val { fill: var(--c-text); font-weight: 600; }
+    .chart svg rect[tabindex], .chart svg circle[tabindex] { outline: none; }
+    .chart svg rect[tabindex]:focus-visible, .chart svg circle[tabindex]:focus-visible { stroke: var(--c-text); stroke-width: 2; }
+    .range-band { fill: var(--c-surface-2); }
+    .brush .selection { fill: var(--c-main); fill-opacity: 0.15; stroke: var(--c-main); }
+    .brush .overlay { cursor: crosshair; }
+
+    .fn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 8px; }
+    .fn-change { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; color: var(--c-text); }
+    .fn-label { color: var(--c-text); font-weight: 600; }
+    .fn-total { color: var(--c-text-soft); font-size: 0.85rem; }
+    .tips { margin: 0; padding-left: 1.1em; color: var(--c-text-soft); font-size: 0.92rem; }
+    .tips li { margin-bottom: 6px; }
+    .tips strong { color: var(--c-text); }
+
+    @media (max-width: 1000px) { .span-4 { grid-column: span 6; } .span-8 { grid-column: 1 / -1; } .kpi-card { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .span-8, .span-6, .span-4 { grid-column: 1 / -1; } }
+    @media (max-width: 640px) { .dash .kpi-row { grid-template-columns: 1fr 1fr; gap: 10px; } .dash .kpi { padding: 12px 8px; } .dash .kpi .value { font-size: 1.4rem; } .fn-change { font-size: 2rem; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  </style>
+</head>
+
+<body data-page="dashboard">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ===== Shared header and nav: do not change ===== -->
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html"><img src="assets/img/logo.png" alt="">Not Just Fatalities <span>| Road crash hospitalisations</span></a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html" data-page="index">Home</a></li>
+          <li><a href="who.html" data-page="who">Who</a></li>
+          <li><a href="how.html" data-page="how">How</a></li>
+          <li><a href="where.html" data-page="where">Where</a></li>
+          <li><a href="time.html" data-page="time">Over time</a></li>
+          <li><a href="dashboard.html" data-page="dashboard">Dashboard</a></li>
+          <li><a href="about.html" data-page="about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="page-intro">
+      <p class="eyebrow">Dashboard</p>
+      <h1>Every number, <span class="hl">one screen</span></h1>
+      <p class="lead">Every chart has its own filters under its title. Hover or tap for exact numbers.</p>
+    </section>
+    <details class="how-to">
+      <summary>How to use this dashboard</summary>
+      <ul>
+        <li><strong>Each chart has its own filters</strong> for year, measure (cases or bed days), road user or sex.</li>
+        <li><strong>Drag across the yearly chart</strong> or click a year to set the years for the key numbers.</li>
+        <li><strong>Click a road user bar</strong> to see what that road user hit. Click it again to clear.</li>
+        <li><strong>Keyboard:</strong> Tab to any bar or point and press Enter.</li>
+        <li>These are counts, not rates. Larger states and groups naturally have more cases.</li>
+      </ul>
+    </details>
+
+    <section class="dash" aria-label="Dashboard charts">
+      <article class="card kpi-card" aria-labelledby="kpi-title">
+        <div>
+          <h2 id="kpi-title">Key numbers</h2>
+          <div class="card-controls" id="kpi-controls"></div>
+        </div>
+        <div class="kpi-row" id="kpis" aria-live="polite"></div>
+      </article>
+      <article class="card span-8" aria-labelledby="card-trend-title">
+        <h2 id="card-trend-title">Hospitalisations each year</h2>
+        <p class="question">Drag across the chart, or click a year, to set the years for the key numbers.</p>
+        <div class="card-controls" id="trend-controls"></div>
+        <div class="chart" id="chart-trend"></div>
+        <p class="off" id="card-trend-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-users-title">
+        <h2 id="card-users-title">Road users</h2>
+        <p class="question">Click a bar to see what that road user hit.</p>
+        <div class="card-controls" id="users-controls"></div>
+        <div class="chart" id="chart-users"></div>
+        <p class="off" id="card-users-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-age-title">
+        <h2 id="card-age-title">Age and sex</h2>
+        <p class="question">Which ages are hurt most?</p>
+        <div class="card-controls" id="age-controls"></div>
+        <div class="chart" id="chart-age"></div>
+        <p class="off" id="card-age-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-hit-title">
+        <h2 id="card-hit-title">What people hit</h2>
+        <p class="question">Share of hospitalisations by what the person collided with.</p>
+        <div class="card-controls" id="hit-controls"></div>
+        <div class="chart" id="chart-hit"></div>
+        <p class="off" id="card-hit-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-remote-title">
+        <h2 id="card-remote-title">Cities, regions, remote</h2>
+        <p class="question">Where the injured person lives.</p>
+        <div class="card-controls" id="remote-controls"></div>
+        <div class="chart" id="chart-remote"></div>
+        <p class="off" id="card-remote-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-states-title">
+        <h2 id="card-states-title">States and territories</h2>
+        <p class="question">Hover a state for its change between the two years.</p>
+        <div class="card-controls" id="states-controls"></div>
+        <div class="chart" id="chart-states"></div>
+        <p class="off" id="card-states-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-months-title">
+        <h2 id="card-months-title">Busiest months</h2>
+        <p class="question">Hospitalisations by month (a yearly average for all years).</p>
+        <div class="card-controls" id="months-controls"></div>
+        <div class="chart" id="chart-months"></div>
+        <p class="caveat" id="card-months-note"></p>
+        <p class="off" id="card-months-off" aria-live="polite"></p>
+      </article>
+      <article class="card span-4" aria-labelledby="card-fn-title">
+        <h2 id="card-fn-title">First Nations growth</h2>
+        <p class="question">How the count changed between two years, against non-Indigenous Australians.</p>
+        <div class="card-controls" id="fn-controls"></div>
+        <div class="chart" id="chart-fn"></div>
+        <p class="off" id="card-fn-off" aria-live="polite"></p>
+      </article>
+    </section>
+  </main>
+
+  <!-- ===== Shared footer: do not change ===== -->
+  <footer class="site-footer">
+    <div class="container">
+      <p>Source: Bureau of Infrastructure and Transport Research Economics (BITRE), Hospitalised injury data 2011–2021. Built with D3.js by Group 29 for COS30045.</p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/pages/dashboard.js"></script>
+</body>
+</html>
