@@ -166,10 +166,9 @@
       .attr("aria-label", (f) => ariaFor(f.properties.state))
       .transition(t)
       .attr("fill", (f) => fillFor(lookup.get(f.properties.state).get(state.year)));
-    labels.classed("light", (f) => {
-      if (f.properties.state === "ACT") return true; // ACT label sits on the dark background
-      return isDark(fillFor(lookup.get(f.properties.state).get(state.year)));
-    });
+    // ACT label sits on the page background, so it uses the text colour (works in dark and light theme)
+    labels.classed("act", (f) => f.properties.state === "ACT");
+    labels.classed("light", (f) => f.properties.state !== "ACT" && isDark(fillFor(lookup.get(f.properties.state).get(state.year))));
     // Keep the selected outline on top
     statePaths.filter((f) => f.properties.state === state.selected).raise();
     drawLegend();
