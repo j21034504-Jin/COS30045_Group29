@@ -10,6 +10,10 @@
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DURATION = reduceMotion ? 0 : 600;
+  // Charts animate on first draw and when a control changes, but not on resize redraws
+  // (phones fire "resize" while scrolling, and so does a theme switch).
+  let animate = true;
+  const settle = (sel) => (animate ? sel.transition().duration(DURATION) : sel);
   const SEX_COLOUR = { get Male() { return colours.main; }, Female: colours.categories[1] }; // blue and orange: colour-blind safe pair
   const SEX_NAME = { Male: "Men", Female: "Women" };
   const dash = (s) => String(s).replace("-", "–"); // "17-25" -> "17–25" for display
@@ -37,6 +41,7 @@
   function bindTip(selection, html) {
     selection
       .attr("tabindex", 0)
+      .attr("role", "img")
       .attr("aria-label", (d) => html(d).replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""))
       .on("mousemove", (event, d) => tooltip.show(event, html(d)))
       .on("mouseleave", () => tooltip.hide())
@@ -122,7 +127,7 @@
       .attr("fill", (d) => SEX_COLOUR[d.Sex])
       .attr("x", (d) => (isMale(d) ? half : half + gap))
       .attr("width", 0);
-    bars.transition().duration(DURATION).attr("x", barX).attr("width", barW);
+    settle(bars).attr("x", barX).attr("width", barW);
 
     bindTip(bars, (d) =>
       `<strong>${SEX_NAME[d.Sex]} aged ${dash(d.age_group)}, ${yearText(pyramid.year)}</strong><br>` +
@@ -152,7 +157,9 @@
   }
 
   function drawStay() {
-    const { svg, g, width, height } = makeSvg("#chart-stay", { height: 340, margin: { top: 30, right: 12, bottom: 36, left: 44 } });
+    // On phones the age labels are tilted so they do not overlap, which needs a taller bottom margin
+    const narrow = widthOf("#chart-stay") < 360;
+    const { svg, g, width, height } = makeSvg("#chart-stay", { height: 340, margin: { top: 30, right: 12, bottom: narrow ? 52 : 36, left: 44 } });
     const sexText = stay.sex ? SEX_NAME[stay.sex].toLowerCase() : "everyone";
     svg.attr("role", "group").attr("aria-label", `Bar chart of average days in hospital by age group for ${sexText}, ${yearText(stay.year)}`);
 
@@ -166,7 +173,10 @@
     const x = d3.scaleBand(AGES, [0, width]).padding(0.22);
     const y = d3.scaleLinear([0, Math.max(12, d3.max(rows, (d) => d.avg))], [height, 0]).nice();
 
-    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).tickFormat(dash));
+    const ageAxis = g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).tickFormat(dash));
+    if (narrow) {
+      ageAxis.selectAll("text").attr("text-anchor", "end").attr("transform", "rotate(-40)").attr("dx", "-0.2em").attr("dy", "0.6em");
+    }
     g.append("g").call(d3.axisLeft(y).ticks(6));
     g.append("text").attr("x", -36).attr("y", -14).text("Average days in hospital");
 
@@ -178,7 +188,7 @@
       .attr("fill", (d) => (d === top ? colours.highlight : colours.muted))
       .attr("y", height)
       .attr("height", 0);
-    bars.transition().duration(DURATION).attr("y", (d) => y(d.avg)).attr("height", (d) => height - y(d.avg));
+    settle(bars).attr("y", (d) => y(d.avg)).attr("height", (d) => height - y(d.avg));
 
     bindTip(bars, (d) =>
       `<strong>Aged ${dash(d.age_group)}, ${yearText(stay.year)}</strong><br>Average stay ${days(d.avg)} days<br>` +
@@ -243,7 +253,7 @@
       const colour = GROUP_COLOUR[s.group];
       const path = g.append("path").datum(s.values).attr("fill", "none").attr("stroke", colour)
         .attr("stroke-width", s.group === GROUPS[0] ? 3 : 2).attr("d", line);
-      if (!reduceMotion) {
+      if (animate && !reduceMotion) {
         const len = path.node().getTotalLength();
         path.attr("stroke-dasharray", `${len} ${len}`).attr("stroke-dashoffset", len).transition().duration(700).attr("stroke-dashoffset", 0);
       }
@@ -315,7 +325,7 @@
       .attr("fill", (d) => AREA_COLOUR[d.area])
       .attr("x", 0)
       .attr("width", 0);
-    bars.transition().duration(DURATION).attr("x", (d) => x(d.start)).attr("width", (d) => Math.max(0, x(d.share) - 1));
+    settle(bars).attr("x", (d) => x(d.start)).attr("width", (d) => Math.max(0, x(d.share) - 1));
 
     bindTip(bars, (d) =>
       `<strong>${d.group}, ${d.area}, ${yearText(fnArea.year)}</strong><br>${fmt.number(d.count)} hospitalisations<br>` +
@@ -339,6 +349,6 @@
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(drawAll, 200);
+    resizeTimer = setTimeout(() => { animate = false; drawAll(); animate = true; }, 200);
   });
 })();

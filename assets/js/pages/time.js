@@ -52,7 +52,8 @@ function drawCalendar(data) {
   const { svg, g, width, height } = G29.makeSvg("#chart-calendar", {
     height: 420, margin: { top: 28, right: 10, bottom: 10, left: 48 },
   });
-  svg.attr("aria-label", `Heatmap of road crash hospitalisations for each month from 2011 to 2021. ` +
+  // role="group" (not "img") so screen readers can reach the focusable cells inside the chart
+  svg.attr("role", "group").attr("aria-label", `Heatmap of road crash hospitalisations for each month from 2011 to 2021. ` +
     `The lowest month is ${lowest.Month} ${lowest.Year} with ${G29.fmt.number(lowest.Hospitalisations)}; ` +
     `the highest is ${highest.Month} ${highest.Year} with ${G29.fmt.number(highest.Hospitalisations)}.`);
 
@@ -80,19 +81,33 @@ function drawCalendar(data) {
     .attr("height", y.bandwidth())
     .attr("rx", 4)
     .attr("fill", (d) => colour(d.Hospitalisations))
+    // Keyboard and screen reader access: each cell can be tabbed to and reads out its numbers
+    .attr("tabindex", 0)
+    .attr("role", "img")
+    .attr("aria-label", (d) => cellTip(d).replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""))
+    .style("outline", "none") // the white stroke below is the focus ring
     .on("mouseenter", (event, d) => {
       d3.select(event.currentTarget).attr("stroke", "var(--c-text)").attr("stroke-width", 2);
-      const avg = d3.mean(data.filter((o) => o.month_num === d.month_num), (o) => o.Hospitalisations);
-      const diff = d.Hospitalisations / avg - 1;
-      G29.tooltip.show(event, `<strong>${d.Month} ${d.Year}</strong><br>${G29.fmt.number(d.Hospitalisations)} hospitalisations` +
-        `<br>${diff >= 0 ? "+" : ""}${Math.round(diff * 100)}% vs the average ${d.Month}`);
+      G29.tooltip.show(event, cellTip(d));
     })
     .on("mousemove", (event) => G29.tooltip.move(event))
-    .on("mouseleave", (event) => {
+    .on("focus", (event, d) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      d3.select(event.currentTarget).attr("stroke", "var(--c-text)").attr("stroke-width", 2);
+      G29.tooltip.show({ clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }, cellTip(d));
+    })
+    .on("mouseleave blur", (event) => {
       d3.select(event.currentTarget).attr("stroke", null);
       G29.tooltip.hide();
       outlineLowest();
     });
+
+  function cellTip(d) {
+    const avg = d3.mean(data.filter((o) => o.month_num === d.month_num), (o) => o.Hospitalisations);
+    const diff = d.Hospitalisations / avg - 1;
+    return `<strong>${d.Month} ${d.Year}</strong><br>${G29.fmt.number(d.Hospitalisations)} hospitalisations` +
+      `<br>${diff >= 0 ? "+" : ""}${Math.round(diff * 100)}% vs the average ${d.Month}`;
+  }
 
   // Story point: outline the lowest month (April 2020) in red, and say so in text
   function outlineLowest() {
@@ -143,7 +158,7 @@ function drawGroups(all) {
   const { svg, g, width, height } = G29.makeSvg("#chart-groups", {
     height: 400, margin: { top: 30, right: 20, bottom: 40, left: 64 },
   });
-  svg.attr("aria-label", `Line chart of hospitalisations by ${GROUP_LABELS[state.groupType]}, 2011 to 2021, ` +
+  svg.attr("role", "group").attr("aria-label", `Line chart of hospitalisations by ${GROUP_LABELS[state.groupType]}, 2011 to 2021, ` +
     `shown as ${state.mode === "index" ? "an index where 2011 equals 100" : "counts"}. ` +
     `${story.name} grew fastest, up ${Math.round(story.growth * 100)}%.`);
 
@@ -193,8 +208,7 @@ function drawGroups(all) {
     .on("mousemove", (event, s) => {
       const yr = Math.round(x.invert(d3.pointer(event, g.node())[0]));
       const v = s.values.find((o) => o.Year === yr) || s.values[s.values.length - 1];
-      G29.tooltip.show(event, `<strong>${s.name}, ${v.Year}</strong><br>${G29.fmt.number(v.count)} hospitalisations` +
-        `<br>Index ${Math.round(v.index)} (2011 = 100)`);
+      G29.tooltip.show(event, pointTip(s, v));
     })
     .on("mouseleave", () => { G29.tooltip.hide(); preview(null); })
     .on("click", (event, s) => select(s.name));
@@ -206,6 +220,26 @@ function drawGroups(all) {
     .attr("x", x(2021)).attr("y", y(valueOf(lastV)) - 10).attr("text-anchor", "end")
     .style("fill", colourOf(active))
     .text(`${active.name}: ${state.mode === "index" ? Math.round(lastV.index) : G29.fmt.number(lastV.count)}`);
+
+  // Points on the active line: hover, tap or Tab to them for each year's numbers.
+  // Pick a different line with the legend buttons, then Tab to its points.
+  g.append("g").selectAll("circle").data(active.values).join("circle")
+    .attr("cx", (v) => x(v.Year)).attr("cy", (v) => y(valueOf(v))).attr("r", 4)
+    .attr("fill", colourOf(active)).attr("stroke", "var(--c-surface)").attr("stroke-width", 1.5)
+    .attr("tabindex", 0)
+    .attr("role", "img")
+    .attr("aria-label", (v) => pointTip(active, v).replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""))
+    .on("mousemove", (event, v) => G29.tooltip.show(event, pointTip(active, v)))
+    .on("mouseleave blur", () => G29.tooltip.hide())
+    .on("focus", (event, v) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      G29.tooltip.show({ clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }, pointTip(active, v));
+    });
+
+  function pointTip(s, v) {
+    return `<strong>${s.name}, ${v.Year}</strong><br>${G29.fmt.number(v.count)} hospitalisations` +
+      `<br>Index ${Math.round(v.index)} (2011 = 100)`;
+  }
 
   // Hovering shows a line in blue without changing the chosen one
   function preview(name) {
@@ -265,6 +299,3 @@ function makeToggle(selector, options, onChange, ariaLabel = "Choose measure") {
   });
   return group;
 }
-
-// Respect the "reduce motion" system setting
-const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

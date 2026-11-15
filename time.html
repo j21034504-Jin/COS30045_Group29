@@ -42,19 +42,12 @@
     .ramp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--c-text-soft); margin-top: 8px; }
     .ramp span.bar { width: 160px; height: 10px; border-radius: 5px; }
 
-    /* Home: tiles show the label under the number, page cards are links */
-    .kpi .value { font-variant-numeric: tabular-nums; }
-    .page-card h3 { color: var(--c-text); }
-    .page-card p { color: var(--c-text-soft); font-size: 0.95rem; margin: 0; }
-    .page-card .go { color: var(--c-main); font-size: 0.9rem; margin-top: 10px; display: block; }
-    .section-title { margin: 32px 0 16px; }
+    /* While the data loads: no template placeholder box */
+    .chart:empty { border: none; }
+    .chart:empty::after { content: "Loading chart…"; }
 
     /* Grid items may shrink below their content width, so long legends wrap instead of widening the page */
-    .chart-grid > *, .kpi-row > *, .page-cards > * { min-width: 0; }
-    @media (max-width: 640px) {
-      .card { padding: 20px; }
-      .kpi .value { font-size: 2rem; }
-    }
+    .chart-grid > * { min-width: 0; }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }

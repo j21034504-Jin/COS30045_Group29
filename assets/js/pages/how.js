@@ -10,6 +10,10 @@
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DURATION = reduceMotion ? 0 : 600;
+  // Charts animate on first draw and when a control changes, but not on resize redraws
+  // (phones fire "resize" while scrolling, and so does a theme switch).
+  let animate = true;
+  const settle = (sel) => (animate ? sel.transition().duration(DURATION) : sel);
   const days = d3.format(".1f");
   const dash = (s) => String(s).replace("-", "–"); // "17-25" -> "17–25" for display
   const yearText = (y) => (y == null ? "2011–2021" : y);
@@ -59,6 +63,7 @@
   function bindTip(selection, html) {
     selection
       .attr("tabindex", 0)
+      .attr("role", "img")
       .attr("aria-label", (d) => html(d).replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""))
       .on("mousemove", (event, d) => tooltip.show(event, html(d)))
       .on("mouseleave", () => tooltip.hide())
@@ -135,7 +140,7 @@
       .attr("rx", 4)
       .attr("fill", (d) => userColour(d.road_user))
       .attr("width", 0);
-    bars.transition().duration(DURATION).attr("width", (d) => x(d.value));
+    settle(bars).attr("width", (d) => x(d.value));
 
     bindTip(bars, (d) =>
       `<strong>${d.road_user}, ${yearText(users.year)}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations` +
@@ -216,7 +221,7 @@
       .attr("opacity", (d) => (hit.sort === "total" || d.cp === hit.sort ? 1 : 0.35))
       .attr("x", 0)
       .attr("width", 0);
-    bars.transition().duration(DURATION).attr("x", (d) => x(d.start)).attr("width", (d) => Math.max(0, x(d.share) - 1));
+    settle(bars).attr("x", (d) => x(d.start)).attr("width", (d) => Math.max(0, x(d.share) - 1));
 
     bindTip(bars, (d) =>
       `<strong>${short(d.group)}, ${yearText(hit.year)}</strong><br>Hit: ${d.cp === "Other" ? "other or unspecified" : short(d.cp).toLowerCase()}` +
@@ -291,7 +296,7 @@
       .attr("height", y.bandwidth())
       .attr("rx", 4)
       .attr("fill", colours.sequential(0));
-    rects.transition().duration(DURATION).attr("fill", (d) => colour(d.value));
+    settle(rects).attr("fill", (d) => colour(d.value));
 
     bindTip(rects, (d) =>
       `<strong>${short(d.group)}, aged ${dash(d.age)}, ${yearText(heat.year)}</strong><br>${fmt.number(d.count)} hospitalisations` +
@@ -330,6 +335,6 @@
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(drawAll, 200);
+    resizeTimer = setTimeout(() => { animate = false; drawAll(); animate = true; }, 200);
   });
 })();

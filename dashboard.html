@@ -23,7 +23,7 @@
     .page-intro { padding: 36px 0 16px; }
     .page-intro .lead { font-size: 1.1rem; }
     .seg { display: inline-flex; background: var(--c-surface-2); border-radius: 999px; padding: 3px; gap: 2px; }
-    .seg button { font: inherit; font-size: 0.85rem; border: none; background: none; color: var(--c-text-soft); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+    .seg button { font: inherit; font-size: 0.8rem; border: none; background: none; color: var(--c-text-soft); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
     .seg button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); font-weight: 600; }
 
     /* State map (same look as the Where page) */
@@ -48,7 +48,6 @@
       font: inherit; font-size: 0.82rem; padding: 4px 8px; border: 1px solid var(--c-border); border-radius: 8px;
       background: var(--c-surface-2); color: var(--c-text); max-width: 150px;
     }
-    .seg button { font-size: 0.8rem; padding: 4px 10px; }
     .how-to { margin: 0 auto 8px; max-width: 760px; color: var(--c-text-soft); font-size: 0.92rem; }
     .how-to summary { cursor: pointer; color: var(--c-main); text-align: center; font-weight: 600; }
     .how-to ul { margin: 10px 0 0; padding-left: 1.1em; }
@@ -64,14 +63,11 @@
     body[data-page="dashboard"] .container { max-width: 1560px; }
     .dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; padding: 8px 0 40px; }
     .dash > * { min-width: 0; }
-    .dash .kpi-row { grid-column: 1 / -1; }
     .dash .card { padding: 18px 20px; }
     .dash .card h2 { font-size: 1.15rem; letter-spacing: -0.01em; margin-bottom: 4px; }
     .dash .card .question { font-size: 0.85rem; margin-bottom: 8px; }
     .span-8 { grid-column: span 8; } .span-6 { grid-column: span 6; } .span-4 { grid-column: span 4; } .span-12 { grid-column: 1 / -1; }
     .dash .chart { min-height: 0; }
-    .uses { display: none; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; }
-    .uses li { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--c-surface-2); color: var(--c-text-soft); }
     .off { font-size: 0.8rem; color: var(--c-text-soft); margin: 6px 0 0; min-height: 1em; }
     .off:empty { display: none; }
     .kpi .value { font-variant-numeric: tabular-nums; }
@@ -86,9 +82,12 @@
     .brush .selection { fill: var(--c-main); fill-opacity: 0.15; stroke: var(--c-main); }
     .brush .overlay { cursor: crosshair; }
 
-    .tips { margin: 0; padding-left: 1.1em; color: var(--c-text-soft); font-size: 0.92rem; }
-    .tips li { margin-bottom: 6px; }
-    .tips strong { color: var(--c-text); }
+    /* While the data loads: no template placeholder box, and no lone info icon.
+       The First Nations chart is also emptied on purpose (same From and To year), so it shows no loading text. */
+    .chart:empty { border: none; }
+    .chart:empty::after { content: "Loading chart…"; }
+    #chart-fn:empty::after { content: none; }
+    .caveat:empty { display: none; }
 
     @media (max-width: 1000px) { .span-4 { grid-column: span 6; } .span-8 { grid-column: 1 / -1; } .kpi-card { grid-template-columns: 1fr; } }
     @media (max-width: 700px) { .span-8, .span-6, .span-4 { grid-column: 1 / -1; } }
@@ -181,7 +180,7 @@
       </article>
       <article class="card span-4" aria-labelledby="card-states-title">
         <h2 id="card-states-title">States and territories</h2>
-        <p class="question">Which states rose or fell? Orange went up, purple went down. Hover for exact numbers.</p>
+        <p class="question" id="card-states-question">Which states rose or fell? Orange went up, purple went down. Hover for exact numbers.</p>
         <div class="card-controls" id="states-controls"></div>
         <div class="chart" id="chart-states"></div>
         <p class="off" id="card-states-off" aria-live="polite"></p>

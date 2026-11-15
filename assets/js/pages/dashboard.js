@@ -2,7 +2,14 @@
 // and a few charts are linked (click a road user to see what they hit, drag the trend to set the key numbers).
 // Written with help from Claude (Anthropic) AI and reviewed by Group 29. Patterns follow the D3 v7 docs (d3js.org).
 (async function () {
-  const { colours, fmt, loadCSV, tooltip, makeSvg } = G29;
+  const { colours, fmt, loadCSV, tooltip } = G29;
+  // Same as G29.makeSvg, but with role="group" (not "img") so screen readers can reach
+  // the focusable bars, points and cells inside each chart.
+  const makeSvg = (selector, options) => {
+    const made = G29.makeSvg(selector, options);
+    made.svg.attr("role", "group");
+    return made;
+  };
 
   const [yearly, userCp, userAge, ageSex, states, remote, months, fn] = await Promise.all([
     loadCSV("yearly_total", "#chart-trend"),
@@ -90,7 +97,7 @@
   /* ---------------- Clickable shapes ---------------- */
   // Tooltip on hover and keyboard focus. Enter or Space acts like a click.
   function interactive(sel, html, onPick) {
-    sel.attr("tabindex", 0).attr("aria-label", (d) => html(d).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
+    sel.attr("tabindex", 0).attr("role", "img").attr("aria-label", (d) => html(d).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
       .on("mousemove", (e, d) => tooltip.show(e, html(d)))
       .on("mouseleave blur", () => tooltip.hide())
       .on("focus", function (e, d) {
@@ -296,7 +303,8 @@
       return { group, total, segments };
     });
     const rowH = 30;
-    const { svg, g, width, height } = makeSvg(sel, { height: rows.length * rowH + 30, margin: { top: 4, right: 6, bottom: 22, left: 108 } });
+    // Right margin leaves room for half of the centred "100%" axis label, so it is not clipped
+    const { svg, g, width, height } = makeSvg(sel, { height: rows.length * rowH + 30, margin: { top: 4, right: 18, bottom: 22, left: 108 } });
     svg.attr("aria-label", `Stacked bar chart of what each road user hit, ${yearText(year)}`);
     const x = d3.scaleLinear([0, 1], [0, width]);
     const y = d3.scaleBand(rows.map((d) => d.group), [0, height]).padding(0.28);
@@ -320,7 +328,9 @@
     const key = d3.select("#card-hit-key").html("");
     key.selectAll("span").data(CP_GROUPS).join("span").attr("class", "key-item")
       .html((cp) => `<i style="background:${cpColour(cp)}"></i>${short(cp)}`);
-    d3.select("#card-hit-title").text(user ? `What ${short(user).toLowerCase()}s hit` : "What people hit");
+    // Most road user names take a plain "s"; these two would read wrongly ("other or unknowns")
+    const PLURAL = { "Other or unknown": "other or unknown road users", "Pick-up truck or van occupant": "pick-up or van occupants" };
+    d3.select("#card-hit-title").text(user ? `What ${PLURAL[user] ?? `${short(user).toLowerCase()}s`} hit` : "What people hit");
   };
 
   /* ================= States ================= */
@@ -352,6 +362,10 @@
       ? d3.scaleDiverging([-maxAbs, 0, maxAbs], d3.interpolatePuOr)
       : d3.scaleSequential([0, maxTotal], colours.sequential);
     const range = from === to ? from : `${from}–${to}`;
+    // The question under the title names the colours of whichever scale is showing
+    d3.select("#card-states-question").text(show === "change"
+      ? "Which states rose or fell? Orange went up, purple went down. Hover for exact numbers."
+      : "Which states have the most? Yellow is more, dark blue is fewer. Hover for exact numbers.");
 
     const width = widthOf(sel);
     const height = Math.round(width * 0.78);

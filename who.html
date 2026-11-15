@@ -9,7 +9,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
-  <link rel="icon" type="image/svg+xml" href="assets/img/logo.png">
+  <link rel="icon" type="image/png" href="assets/img/logo.png">
   <!-- Apply the saved light/dark theme before the page paints -->
   <script>try { var t = localStorage.getItem("g29-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
   <link rel="stylesheet" href="assets/css/style.css">
@@ -30,6 +30,9 @@
     .chart svg text.row-label { fill: var(--c-text); font-size: 13px; }
     .chart svg text.note { fill: var(--c-text); font-size: 11px; }
     .note-line { stroke: var(--c-text-soft); stroke-dasharray: 4 4; }
+    /* While the data loads: no template placeholder box */
+    .chart:empty { border: none; }
+    .chart:empty::after { content: "Loading chart…"; }
   </style>
 </head>
 

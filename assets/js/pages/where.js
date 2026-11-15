@@ -1,5 +1,21 @@
+// Where page: state map with a year slider, one state over time, and cities against regional and remote areas.
+// Parts written with help from Claude (Anthropic) AI and reviewed by Group 29. Patterns follow the D3 v7 docs (d3js.org).
 (async function () {
   const { colours, fmt, loadCSV, tooltip, CAVEAT_COUNTS } = G29;
+
+  // Tooltip on hover and on keyboard focus, plus a matching aria-label for screen readers.
+  function bindTip(selection, html) {
+    selection
+      .attr("tabindex", 0)
+      .attr("role", "img")
+      .attr("aria-label", (d) => html(d).replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""))
+      .on("mousemove", (event, d) => tooltip.show(event, html(d)))
+      .on("mouseleave blur", () => tooltip.hide())
+      .on("focus", function (event, d) {
+        const box = this.getBoundingClientRect();
+        tooltip.show({ clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }, html(d));
+      });
+  }
 
   // Caveat paragraph placed just below a chart (outside the chart div, so redraws keep it in place).
   function caveatAfter(selector, text) {
@@ -42,6 +58,9 @@
 
   const state = { measure: "change", year: LAST, selected: "Qld", playing: null };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The trend line animates on first draw and when a state is picked, but not on resize redraws
+  // (phones fire "resize" while scrolling, and so does a theme switch).
+  let animate = true;
 
   /* ---------------- Map controls ---------------- */
   const mapControls = d3.select("#chart-map-controls");
@@ -120,6 +139,8 @@
       .join("path")
       .attr("class", "state")
       .attr("d", path)
+      // Start in the right colour, so a rebuilt map (resize, theme switch) never shows unfilled states
+      .attr("fill", (f) => fillFor(lookup.get(f.properties.state).get(state.year)))
       .attr("tabindex", 0)
       .attr("role", "button")
       .on("mousemove", (event, f) => tooltip.show(event, tipHtml(f.properties.state)))
@@ -159,6 +180,12 @@
   function drawMap() {
     slider.property("value", state.year);
     yearNow.text(state.year);
+    // The card title and question follow the measure toggle
+    const isChange = state.measure === "change";
+    d3.select("#map-title").text(isChange ? "Change by state" : "Hospitalisations by state");
+    d3.select("#map-question").text(isChange
+      ? "Which states had more hospitalisations than in 2011, and which had fewer?"
+      : "Which states had the most hospitalisations in the selected year?");
     const t = mapSvg.transition().duration(reduceMotion ? 0 : 400);
     statePaths
       .classed("selected", (f) => f.properties.state === state.selected)
@@ -218,7 +245,8 @@
   function drawTrend() {
     const { svg, g, width, height } = G29.makeSvg(trendEl, { height: 340, margin: { top: 30, right: 56, bottom: 36, left: 56 } });
     const code = state.selected;
-    svg.attr("aria-label", `Line chart of ${STATE_NAMES[code]} hospitalisations from 2011 to 2021`);
+    // role="group" (not "img") so screen readers can reach the focusable points inside the chart
+    svg.attr("role", "group").attr("aria-label", `Line chart of ${STATE_NAMES[code]} hospitalisations from 2011 to 2021`);
     const x = d3.scaleLinear([FIRST, LAST], [0, width]);
     const y = d3.scaleLinear([0, d3.max(stateRows, (d) => d.Hospitalisations)], [height, 0]).nice();
     const line = d3.line().x((d) => x(d.Year)).y((d) => y(d.Hospitalisations));
@@ -239,21 +267,21 @@
       g.append("line").attr("class", "note-line").attr("x1", x(brk.year)).attr("x2", x(brk.year)).attr("y1", 0).attr("y2", height);
       g.append("text").attr("class", "note").attr("x", x(brk.year) + 6).attr("y", 12)
         .attr("text-anchor", brk.year > 2016 ? "end" : "start").attr("dx", brk.year > 2016 ? -12 : 0)
-        .text(brk.text);
+        // The full sentence does not fit beside the line on phones (it is still in the map tooltip)
+        .text(width < 340 ? "Counting change" : brk.text);
     }
 
     const rows = byState.get(code);
     const path = g.append("path").datum(rows).attr("fill", "none").attr("stroke", colours.highlight).attr("stroke-width", 3).attr("d", line);
-    if (!reduceMotion) {
+    if (animate && !reduceMotion) {
       const len = path.node().getTotalLength();
       path.attr("stroke-dasharray", `${len} ${len}`).attr("stroke-dashoffset", len).transition().duration(700).attr("stroke-dashoffset", 0);
     }
 
-    g.selectAll("circle").data(rows).join("circle")
+    const dots = g.selectAll("circle").data(rows).join("circle")
       .attr("cx", (d) => x(d.Year)).attr("cy", (d) => y(d.Hospitalisations)).attr("r", 4)
-      .attr("fill", colours.highlight)
-      .on("mousemove", (event, d) => tooltip.show(event, `<strong>${STATE_NAMES[code]}, ${d.Year}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations`))
-      .on("mouseleave", () => tooltip.hide());
+      .attr("fill", colours.highlight);
+    bindTip(dots, (d) => `<strong>${STATE_NAMES[code]}, ${d.Year}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations`);
 
     const last = rows.find((d) => d.Year === LAST);
     const change = lookup.get(code).get(LAST).change;
@@ -281,7 +309,7 @@
   function drawRemote() {
     const narrow = document.querySelector(remoteEl).getBoundingClientRect().width < 500;
     const { svg, g, width, height } = G29.makeSvg(remoteEl, { height: 340, margin: { top: 30, right: narrow ? 100 : 140, bottom: 36, left: narrow ? 44 : 60 } });
-    svg.attr("aria-label", "Line chart of hospitalisations in Major Cities, Regional and Remote areas, 2011 to 2021");
+    svg.attr("role", "group").attr("aria-label", "Line chart of hospitalisations in Major Cities, Regional and Remote areas, 2011 to 2021");
     const x = d3.scaleLinear([FIRST, LAST], [0, width]);
     const maxV = d3.max(remoteRows, valueOf);
     const y = d3.scaleLinear([0, remoteMode === "index" ? Math.max(130, maxV) : maxV], [height, 0]).nice();
@@ -297,12 +325,11 @@
       const rows = byArea.get(a);
       g.append("path").datum(rows).attr("fill", "none").attr("stroke", AREA_COLOUR[a])
         .attr("stroke-width", a === "Regional" ? 2 : 3).attr("d", line);
-      g.selectAll(null).data(rows).join("circle")
-        .attr("cx", (d) => x(d.Year)).attr("cy", (d) => y(valueOf(d))).attr("r", 3.5).attr("fill", AREA_COLOUR[a])
-        .on("mousemove", (event, d) => tooltip.show(event,
-          `<strong>${a}, ${d.Year}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations<br>${fmt.number(d.bed_days)} bed days` +
-          (remoteMode === "index" ? `<br>Index ${Math.round(valueOf(d))} (2011 = 100)` : "")))
-        .on("mouseleave", () => tooltip.hide());
+      const dots = g.selectAll(null).data(rows).join("circle")
+        .attr("cx", (d) => x(d.Year)).attr("cy", (d) => y(valueOf(d))).attr("r", 3.5).attr("fill", AREA_COLOUR[a]);
+      bindTip(dots, (d) =>
+        `<strong>${a}, ${d.Year}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations<br>${fmt.number(d.bed_days)} bed days` +
+        (remoteMode === "index" ? `<br>Index ${Math.round(valueOf(d))} (2011 = 100)` : ""));
       const last = rows.find((d) => d.Year === LAST);
       const ch = last.Hospitalisations / remoteBase.get(a) - 1;
       g.append("text").attr("class", "end-label").attr("x", width + 8).attr("y", y(valueOf(last))).attr("dy", "0.35em")
@@ -318,6 +345,6 @@
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { buildMap(); drawTrend(); drawRemote(); }, 200);
+    resizeTimer = setTimeout(() => { animate = false; buildMap(); drawTrend(); drawRemote(); animate = true; }, 200);
   });
 })();
