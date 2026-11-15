@@ -177,7 +177,8 @@
   }
 
   function drawHit() {
-    const { svg, g, width, height } = makeSvg("#chart-counterparty", { height: 440, margin: { top: 24, right: 16, bottom: 32, left: 8 } });
+    // Left margin leaves room for half of the centred "0%" axis label, so it is not clipped
+    const { svg, g, width, height } = makeSvg("#chart-counterparty", { height: 440, margin: { top: 24, right: 16, bottom: 32, left: 14 } });
     svg.attr("role", "group").attr("aria-label", `Stacked bar chart of what each road user collided with, ${yearText(hit.year)}`);
 
     const filtered = cpRows.filter((d) => hit.year == null || d.Year === hit.year);
