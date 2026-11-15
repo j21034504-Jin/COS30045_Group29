@@ -72,7 +72,8 @@ function drawHeadline(data, measure, animate = true) {
   g.append("g").attr("class", "grid")
     .call(d3.axisLeft(y).ticks(5).tickSize(-width).tickFormat(""));
   g.append("g").attr("transform", `translate(0,${height})`)
-    .call(d3.axisBottom(x).ticks(data.length).tickFormat(d3.format("d")));
+    // Every year on wide screens, every second year on phones so the labels do not overlap
+    .call(d3.axisBottom(x).ticks(width < 400 ? 5 : data.length).tickFormat(d3.format("d")));
   g.append("g").call(d3.axisLeft(y).ticks(5).tickFormat(G29.fmt.compact));
   g.append("text").attr("x", -60).attr("y", -20).text(isBed ? "Bed days" : "Hospitalisations");
 
@@ -121,7 +122,8 @@ function drawHeadline(data, measure, animate = true) {
     g.append("text").attr("class", "annotation")
       .attr("x", x(2020) + 12).attr("y", y(p2020[measure]) + 28).attr("text-anchor", "end")
       .style("fill", G29.colours.highlight)
-      .text(`2020 dip, COVID-19 year (${G29.fmt.number(p2020[measure])})`);
+      // Shorter label on phones so it does not run into the y-axis
+      .text(`${width < 400 ? "2020 dip" : "2020 dip, COVID-19 year"} (${G29.fmt.number(p2020[measure])})`);
   }
 
   d3.select("#chart-headline-note").text(isBed

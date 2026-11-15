@@ -27,20 +27,10 @@
     }
     .controls .toggle button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); font-weight: 600; }
 
-    /* ---------- Chart notes and legends ---------- */
+    /* ---------- Chart annotation and grid ---------- */
     .chart .annotation { fill: var(--c-text); font-weight: 600; }
     .chart .grid line { stroke: var(--c-surface-2); }
     .chart .grid .domain { display: none; }
-    .finding { font-size: 1rem; color: var(--c-text); margin-top: 12px; }
-    .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 0; list-style: none; }
-    .legend button {
-      font: inherit; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-      background: var(--c-surface-2); color: var(--c-text-soft); border: 1px solid transparent; border-radius: 999px; padding: 4px 10px;
-    }
-    .legend button[aria-pressed="true"] { border-color: var(--c-main); color: var(--c-text); }
-    .legend .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-    .ramp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--c-text-soft); margin-top: 8px; }
-    .ramp span.bar { width: 160px; height: 10px; border-radius: 5px; }
 
     /* While the data loads: no template placeholder box, and no lone info icon under the chart */
     #chart-headline:empty { border: none; }
@@ -52,12 +42,15 @@
     .page-card h3 { color: var(--c-text); }
     .page-card p { color: var(--c-text-soft); font-size: 0.95rem; margin: 0; }
     .page-card .go { color: var(--c-main); font-size: 0.9rem; margin-top: 10px; display: block; }
-    .section-title { margin: 32px 0 16px; }
+
+    /* Call to action card: buttons stay left-aligned when they wrap, and the card gets the light-theme shadow like the other cards */
+    .cta .btn { margin-right: 8px; }
+    .cta .btn-ghost { margin-left: 0; }
+    :root[data-theme="light"] .cta { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
 
     /* Grid items may shrink below their content width, so long legends wrap instead of widening the page */
     .chart-grid > *, .kpi-row > *, .page-cards > * { min-width: 0; }
     @media (max-width: 640px) {
-      .card { padding: 20px; }
       .kpi .value { font-size: 2rem; }
     }
 
