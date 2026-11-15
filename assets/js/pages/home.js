@@ -18,10 +18,11 @@
     { value: "bed_days", label: "Bed days" },
   ], (measure) => drawHeadline(data, measure));
 
-  // Redraw on resize so the SVG fits phone and desktop widths
+  // Redraw on resize so the SVG fits phone and desktop widths.
+  // No line animation here: phones fire "resize" while scrolling, and so does a theme switch.
   let current = "Hospitalisations";
   d3.selectAll("#chart-headline-controls button").on("click.track", (e, d) => { current = d.value; });
-  window.addEventListener("resize", debounce(() => drawHeadline(data, current), 200));
+  window.addEventListener("resize", debounce(() => drawHeadline(data, current, false), 200));
 })();
 
 /* ---------- KPI tiles ---------- */
@@ -54,7 +55,7 @@ function drawKpis(data) {
 }
 
 /* ---------- Headline line chart ---------- */
-function drawHeadline(data, measure) {
+function drawHeadline(data, measure, animate = true) {
   const isBed = measure === "bed_days";
   const label = isBed ? "bed days" : "hospitalisations";
   const { svg, g, width, height } = G29.makeSvg("#chart-headline", {
@@ -87,8 +88,8 @@ function drawHeadline(data, measure) {
   const path = g.append("path").datum(data)
     .attr("fill", "none").attr("stroke", G29.colours.main).attr("stroke-width", 3).attr("d", line);
 
-  // Draw the line from left to right on first view
-  if (!REDUCED_MOTION) {
+  // Draw the line from left to right on first view and when the measure changes (not on resize)
+  if (animate && !REDUCED_MOTION) {
     const len = path.node().getTotalLength();
     path.attr("stroke-dasharray", `${len} ${len}`).attr("stroke-dashoffset", len)
       .transition().duration(1000).ease(d3.easeCubicOut).attr("stroke-dashoffset", 0)

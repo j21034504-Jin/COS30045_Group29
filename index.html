@@ -42,6 +42,11 @@
     .ramp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--c-text-soft); margin-top: 8px; }
     .ramp span.bar { width: 160px; height: 10px; border-radius: 5px; }
 
+    /* While the data loads: no template placeholder box, and no lone info icon under the chart */
+    #chart-headline:empty { border: none; }
+    #chart-headline:empty::after { content: "Loading chart…"; }
+    .caveat:empty { display: none; }
+
     /* Home: tiles show the label under the number, page cards are links */
     .kpi .value { font-variant-numeric: tabular-nums; }
     .page-card h3 { color: var(--c-text); }
@@ -93,10 +98,11 @@
 
     <section aria-label="Key numbers">
       <div class="kpi-row">
-        <div class="kpi"><div class="value" id="kpi-hosp">0</div><div class="label">people hospitalised after a road crash, 2011–2021</div></div>
-        <div class="kpi"><div class="value" id="kpi-beddays">0</div><div class="label">days spent in hospital beds</div></div>
-        <div class="kpi"><div class="value" id="kpi-stay">0</div><div class="label">days average stay per person</div></div>
-        <div class="kpi"><div class="value" id="kpi-change">0</div><div class="label">more hospitalisations in 2021 than in 2011</div></div>
+        <!-- Tiles start as a dash, so a failed data load never reads as "0 people" -->
+        <div class="kpi"><div class="value" id="kpi-hosp">–</div><div class="label">people hospitalised after a road crash, 2011–2021</div></div>
+        <div class="kpi"><div class="value" id="kpi-beddays">–</div><div class="label">days spent in hospital beds</div></div>
+        <div class="kpi"><div class="value" id="kpi-stay">–</div><div class="label">days average stay per person</div></div>
+        <div class="kpi"><div class="value" id="kpi-change">–</div><div class="label">more hospitalisations in 2021 than in 2011</div></div>
       </div>
     </section>
 
