@@ -44,7 +44,8 @@ function drawKpis(data) {
   tiles.forEach((t) => {
     const el = d3.select(t.id);
     // Screen readers get the final value straight away, even while the number counts up
-    el.attr("aria-label", t.format(t.value));
+    // (role="img" is what makes an aria-label on a plain div valid)
+    el.attr("role", "img").attr("aria-label", t.format(t.value));
     if (REDUCED_MOTION) { el.text(t.format(t.value)); return; }
     el.transition().duration(1400).ease(d3.easeCubicOut)
       .tween("text", () => {
@@ -61,7 +62,8 @@ function drawHeadline(data, measure, animate = true) {
   const { svg, g, width, height } = G29.makeSvg("#chart-headline", {
     height: 380, margin: { top: 40, right: 30, bottom: 40, left: 70 },
   });
-  svg.attr("aria-label", `Line chart of ${label} per year from 2011 to 2021. ` +
+  // role="group" (not "img") so screen readers can reach the focusable points inside the chart
+  svg.attr("role", "group").attr("aria-label", `Line chart of ${label} per year from 2011 to 2021. ` +
     (isBed ? "Bed days jump in 2015 and 2016 after a change in how rehabilitation is coded."
            : "Hospitalisations rise from 34,033 in 2011 to 39,505 in 2021, with a dip to 37,966 in 2020."));
 
@@ -105,16 +107,46 @@ function drawHeadline(data, measure, animate = true) {
     .attr("r", (d) => (d.Year === 2020 ? 7 : 5))
     .attr("fill", (d) => (d.Year === 2020 ? G29.colours.highlight : G29.colours.main))
     .attr("stroke", "var(--c-surface)").attr("stroke-width", 2)
+    // Keyboard and screen reader access: each point can be tabbed to and reads out its numbers
+    .attr("tabindex", 0)
+    .attr("role", "img")
+    .attr("aria-label", (d) => tipLines(d).join(". "))
     .on("mouseenter", (event, d) => {
       d3.select(event.currentTarget).attr("r", 8);
-      G29.tooltip.show(event, `<strong>${d.Year}</strong><br>${G29.fmt.number(d.Hospitalisations)} hospitalisations` +
-        `<br>${G29.fmt.number(d.bed_days)} bed days<br>${d.avg_stay_days} days average stay`);
+      G29.tooltip.show(event, tipHtml(d));
     })
     .on("mousemove", (event) => G29.tooltip.move(event))
     .on("mouseleave", (event, d) => {
-      d3.select(event.currentTarget).attr("r", d.Year === 2020 ? 7 : 5);
+      d3.select(event.currentTarget).attr("r", restRadius(d));
+      G29.tooltip.hide();
+    })
+    .on("focus", (event, d) => showAtPoint(event.currentTarget, d))
+    .on("keydown", (event, d) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showAtPoint(event.currentTarget, d); }
+      if (event.key === "Escape") G29.tooltip.hide();
+    })
+    .on("blur", (event, d) => {
+      d3.select(event.currentTarget).attr("r", restRadius(d));
       G29.tooltip.hide();
     });
+
+  function restRadius(d) { return d.Year === 2020 ? 7 : 5; }
+  // Tooltip lines, with the measure currently shown on the chart listed first
+  function tipLines(d) {
+    const hosp = `${G29.fmt.number(d.Hospitalisations)} hospitalisations`;
+    const bed = `${G29.fmt.number(d.bed_days)} bed days`;
+    return [String(d.Year), ...(isBed ? [bed, hosp] : [hosp, bed]), `${d.avg_stay_days} days average stay`];
+  }
+  function tipHtml(d) {
+    const [year, ...rest] = tipLines(d);
+    return `<strong>${year}</strong><br>${rest.join("<br>")}`;
+  }
+  // Show the tooltip beside a point that has keyboard focus (there is no mouse position to use)
+  function showAtPoint(node, d) {
+    d3.select(node).attr("r", 8);
+    const box = node.getBoundingClientRect();
+    G29.tooltip.show({ clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }, tipHtml(d));
+  }
 
   // Label the 2020 story point in text as well as colour (colour-blind readers)
   const p2020 = data.find((d) => d.Year === 2020);
@@ -125,6 +157,11 @@ function drawHeadline(data, measure, animate = true) {
       // Shorter label on phones so it does not run into the y-axis
       .text(`${width < 400 ? "2020 dip" : "2020 dip, COVID-19 year"} (${G29.fmt.number(p2020[measure])})`);
   }
+
+  // The card title follows the measure, so it never describes the wrong series
+  d3.select("#chart-headline-title").text(isBed
+    ? "Bed days rose after a 2015–16 coding change, and dipped in 2020"
+    : "Hospitalisations rose over the decade, apart from 2020");
 
   d3.select("#chart-headline-note").text(isBed
     ? "Bed days before and after 2015–16 are not directly comparable: rehabilitation stays began to be coded differently that year."
