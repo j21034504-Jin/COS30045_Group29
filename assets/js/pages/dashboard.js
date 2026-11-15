@@ -14,6 +14,7 @@
     loadCSV("trend_month", "#chart-months"),
     loadCSV("who_first_nations", "#chart-fn"),
   ]);
+  const geo = await d3.json("data/aus_states.geojson").catch(() => null);
 
   /* ---------------- Labels and helpers ---------------- */
   const YEARS = d3.range(2011, 2022);
@@ -48,8 +49,8 @@
     users: { year: null, measure: "Hospitalisations" },
     age: { year: null, measure: "Hospitalisations", sex: null, user: null },
     hit: { year: null, user: null },
-    states: { from: 2011, to: 2021, measure: "Hospitalisations" },
-    remote: { year: null, measure: "Hospitalisations" },
+    states: { from: 2011, to: 2021, measure: "Hospitalisations", show: "change" },
+    remote: { mode: "index", measure: "Hospitalisations" },
     months: { year: null },
     fn: { from: 2011, to: 2021, measure: "Hospitalisations" },
   };
@@ -227,137 +228,290 @@
   measureCtl("age");
   sexCtl("age");
   userCtl("age");
+  // Same pyramid as the Who page: men on the left, women on the right, youngest at the bottom.
   draw.age = function () {
     const sel = "#chart-age";
     const { year, measure, sex, user } = f.age;
     const val = (d) => d[measure];
-    let series;
+    const sexColour = (s) => (s === "Male" ? colours.main : colours.categories[1]);
+    const ages = AGE_ORDER.slice().reverse();
     if (user) {
+      // BITRE has no road user by sex split, so one road user is shown as plain bars by age.
       const r = userAge.filter((d) => inYear(year)(d) && d.road_user_group === user);
-      series = [{ name: short(user), colour: colours.main, values: AGE_ORDER.map((a) => d3.sum(r.filter((d) => d.age_group === a), val)) }];
-    } else {
-      const r = ageSex.filter(inYear(year));
-      series = ["Male", "Female"].filter((s) => !sex || s === sex)
-        .map((s) => ({ name: s, colour: s === "Male" ? colours.main : colours.categories[1], values: AGE_ORDER.map((a) => d3.sum(r.filter((d) => d.age_group === a && d.Sex === s), val)) }));
+      const rows = ages.map((a) => ({ key: a, label: dash(a), value: d3.sum(r.filter((d) => d.age_group === a), val) }));
+      hbars(sel, rows, { left: 44, rowH: 30, tip: (d) => `<strong>${short(user)}, ${d.label}, ${yearText(year)}</strong><br>${fmt.number(d.value)} ${word(measure)}` });
+      d3.select("#card-age-off").text(sex ? "Sex is ignored for one road user: BITRE has no data by road user and sex together." : "One road user has no split by sex, so this shows all ages together.");
+      return;
     }
-    const { svg, g, width, height } = makeSvg(sel, { height: 250, margin: { top: 24, right: 6, bottom: 26, left: 42 } });
-    const x0 = d3.scaleBand(AGE_ORDER, [0, width]).padding(0.18);
-    const x1 = d3.scaleBand(series.map((s) => s.name), [0, x0.bandwidth()]).padding(0.08);
-    const y = d3.scaleLinear([0, d3.max(series, (s) => d3.max(s.values)) || 1], [height, 0]).nice();
-    svg.attr("aria-label", `Column chart of ${word(measure)} by age group${series.length > 1 ? " for men and women" : ""}, ${yearText(year)}`);
-    g.append("g").attr("class", "grid").call(d3.axisLeft(y).ticks(4).tickSize(-width).tickFormat(""));
-    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x0).tickFormat(dash))
-      .call((a) => a.selectAll("text").style("font-size", width < 300 ? "10px" : null));
-    g.append("g").call(d3.axisLeft(y).ticks(4).tickFormat(compact));
-    const cells = series.flatMap((s) => s.values.map((v, i) => ({ s, age: AGE_ORDER[i], v })));
-    const rects = g.selectAll("rect.col").data(cells).join("rect").attr("class", "col")
-      .attr("x", (d) => x0(d.age) + x1(d.s.name)).attr("width", x1.bandwidth())
-      .attr("y", (d) => y(d.v)).attr("height", (d) => height - y(d.v)).attr("rx", 2).attr("fill", (d) => d.s.colour);
-    interactive(rects, (d) => `<strong>${d.s.name}, ${dash(d.age)}, ${yearText(year)}</strong><br>${fmt.number(d.v)} ${word(measure)}`);
-    const lg = g.append("g").attr("transform", "translate(0,-18)");
-    series.forEach((s, i) => {
-      const item = lg.append("g").attr("transform", `translate(${i * 80},0)`);
-      item.append("rect").attr("width", 10).attr("height", 10).attr("rx", 5).attr("fill", s.colour);
-      item.append("text").attr("x", 15).attr("y", 9).text(s.name);
-    });
-    d3.select("#card-age-off").text(user && sex ? "Sex is ignored for one road user: BITRE has no data by road user and sex together." : "");
+    d3.select("#card-age-off").text("");
+    const r = ageSex.filter(inYear(year));
+    const data = ["Male", "Female"].flatMap((s) => AGE_ORDER.map((a) => ({ Sex: s, age: a, v: d3.sum(r.filter((d) => d.age_group === a && d.Sex === s), val) })));
+    const { svg, g, width, height } = makeSvg(sel, { height: 270, margin: { top: 26, right: 30, bottom: 24, left: 30 } });
+    svg.attr("aria-label", `Population pyramid of ${word(measure)} by age and sex, ${yearText(year)}`);
+    const gap = 44;
+    const half = (width - gap) / 2;
+    const max = d3.max(data, (d) => d.v) || 1;
+    const xM = d3.scaleLinear([0, max], [half, 0]).nice();
+    const xF = d3.scaleLinear([0, max], [half + gap, width]).nice();
+    const y = d3.scaleBand(ages, [0, height]).padding(0.18);
+    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(xM).ticks(2).tickFormat(compact));
+    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(xF).ticks(2).tickFormat(compact));
+    const total = d3.sum(data, (d) => d.v);
+    const share = (s) => fmt.percent(d3.sum(data.filter((d) => d.Sex === s), (d) => d.v) / total);
+    g.append("text").attr("class", "end-label").attr("x", half).attr("y", -12).attr("text-anchor", "end").attr("fill", sexColour("Male")).text(`Men · ${share("Male")}`);
+    g.append("text").attr("class", "end-label").attr("x", half + gap).attr("y", -12).attr("fill", sexColour("Female")).text(`Women · ${share("Female")}`);
+    g.append("g").selectAll("text").data(ages).join("text").attr("class", "lab")
+      .attr("x", half + gap / 2).attr("y", (a) => y(a) + y.bandwidth() / 2).attr("dy", "0.35em").attr("text-anchor", "middle").text(dash);
+    const male = (d) => d.Sex === "Male";
+    const bars = g.selectAll("rect.bar").data(data).join("rect").attr("class", "bar")
+      .attr("y", (d) => y(d.age)).attr("height", y.bandwidth()).attr("rx", 3)
+      .attr("x", (d) => (male(d) ? xM(d.v) : half + gap))
+      .attr("width", (d) => Math.max(1, male(d) ? half - xM(d.v) : xF(d.v) - (half + gap)))
+      // The sex filter keeps the other side as grey context instead of hiding it
+      .attr("fill", (d) => (!sex || d.Sex === sex ? sexColour(d.Sex) : colours.muted))
+      .attr("opacity", (d) => (!sex || d.Sex === sex ? 1 : 0.35));
+    interactive(bars, (d) => `<strong>${d.Sex === "Male" ? "Men" : "Women"} aged ${dash(d.age)}, ${yearText(year)}</strong><br>${fmt.number(d.v)} ${word(measure)}`);
   };
 
   /* ================= What they hit ================= */
   yearCtl("hit");
   const syncHitUser = userCtl("hit");
+  // Same 100% stacked bars as the How page: one bar per road user, split by what they hit.
+  const CP_GROUPS = ["Car, pick-up truck or van", "Fixed or stationary object", "Non-collision transport accident", "Other"];
+  const cpColour = (cp) => ({ "Car, pick-up truck or van": colours.main, "Fixed or stationary object": colours.categories[1], "Non-collision transport accident": colours.highlight }[cp] ?? colours.muted);
   draw.hit = function () {
+    const sel = "#chart-hit";
     const { year, user } = f.hit;
-    const r = userCp.filter((d) => inYear(year)(d) && (!user || d.road_user_group === user));
-    const order = ["Car, pick-up truck or van", "Fixed or stationary object", "Non-collision transport accident", "Other"];
-    const rows = order.map((key) => ({ key, label: short(key), value: d3.sum(r.filter((d) => d.counterparty_group === key), (d) => d.Hospitalisations) }));
-    const total = d3.sum(rows, (d) => d.value);
-    hbars("#chart-hit", rows, {
-      left: 122, rowH: 34, valueFmt: (v) => (total ? fmt.percent(v / total) : "0%"),
-      tip: (d) => `<strong>${d.label}</strong><br>${fmt.number(d.value)} hospitalisations (${fmt.percent(d.value / total)})`,
+    const r = userCp.filter(inYear(year));
+    const rows = USERS.map((group) => {
+      const v = r.filter((d) => d.road_user_group === group);
+      const total = d3.sum(v, (d) => d.Hospitalisations);
+      let start = 0;
+      const segments = CP_GROUPS.map((cp) => {
+        const count = d3.sum(v.filter((d) => d.counterparty_group === cp), (d) => d.Hospitalisations);
+        const seg = { group, cp, count, share: total ? count / total : 0, start };
+        start += seg.share;
+        return seg;
+      });
+      return { group, total, segments };
     });
+    const rowH = 30;
+    const { svg, g, width, height } = makeSvg(sel, { height: rows.length * rowH + 30, margin: { top: 4, right: 6, bottom: 22, left: 108 } });
+    svg.attr("aria-label", `Stacked bar chart of what each road user hit, ${yearText(year)}`);
+    const x = d3.scaleLinear([0, 1], [0, width]);
+    const y = d3.scaleBand(rows.map((d) => d.group), [0, height]).padding(0.28);
+    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).ticks(4).tickFormat(fmt.percent));
+    g.selectAll("text.lab").data(rows).join("text").attr("class", "lab")
+      .attr("x", -6).attr("y", (d) => y(d.group) + y.bandwidth() / 2).attr("dy", "0.35em").attr("text-anchor", "end")
+      .attr("font-weight", (d) => (d.group === user ? 700 : null)).text((d) => short(d.group));
+    const faded = (d) => user && d.group !== user;
+    const segs = rows.flatMap((d) => d.segments);
+    const bars = g.selectAll("rect.seg").data(segs).join("rect").attr("class", "seg")
+      .attr("x", (d) => x(d.start)).attr("y", (d) => y(d.group)).attr("height", y.bandwidth())
+      .attr("width", (d) => Math.max(0, x(d.share) - 1)).attr("fill", (d) => cpColour(d.cp)).attr("opacity", (d) => (faded(d) ? 0.3 : 1));
+    interactive(bars, (d) => `<strong>${short(d.group)}, ${yearText(year)}</strong><br>Hit: ${d.cp === "Other" ? "other or unspecified" : short(d.cp).toLowerCase()}` +
+      `<br>${fmt.number(d.count)} hospitalisations<br>${fmt.percent(d.share)} of ${short(d.group).toLowerCase()} cases`);
+    const isDark = (c) => d3.hsl(c).l < 0.5;
+    g.selectAll("text.seg-label").data(segs.filter((d) => x(d.share) > 30 && !faded(d))).join("text").attr("class", "seg-label")
+      .attr("x", (d) => x(d.start) + 4).attr("y", (d) => y(d.group) + y.bandwidth() / 2).attr("dy", "0.35em")
+      .style("font-size", "10px").style("fill", (d) => (isDark(cpColour(d.cp)) ? "#fff" : "#000")).style("pointer-events", "none")
+      .text((d) => fmt.percent(d.share));
+    // Colour key
+    const key = d3.select("#card-hit-key").html("");
+    key.selectAll("span").data(CP_GROUPS).join("span").attr("class", "key-item")
+      .html((cp) => `<i style="background:${cpColour(cp)}"></i>${short(cp)}`);
     d3.select("#card-hit-title").text(user ? `What ${short(user).toLowerCase()}s hit` : "What people hit");
   };
 
   /* ================= States ================= */
+  // Same map as the Where page: % change on a purple to orange scale (rises orange), totals on cividis.
   yearCtl("states", "from", "From");
   yearCtl("states", "to", "To");
+  segCtl("states", "show", "Map shows", [{ label: "Change", value: "change" }, { label: "Total", value: "total" }]);
   measureCtl("states");
+  const BREAKS = { NSW: "2017: NSW changed how it counts admissions", Vic: "2012: Vic changed how it counts admissions" };
   draw.states = function () {
     fixRange("states");
     d3.selectAll("#states-controls select").each(function (d, i) { this.value = i === 0 ? f.states.from : f.states.to; });
     const { from, to, measure } = f.states;
+    const sel = "#chart-states";
+    const wrap = d3.select(sel);
+    wrap.selectAll("*").remove();
+    if (!geo) { wrap.text("Sorry, the map could not be loaded."); return; }
+    // Change needs two different years; with one year the map shows the total for that year.
+    const show = f.states.show === "change" && from !== to ? "change" : "total";
     const sum = (y0, y1) => d3.rollup(states.filter((d) => d.Year >= y0 && d.Year <= y1), (v) => d3.sum(v, (d) => d[measure]), (d) => d.state);
-    const now = sum(from, to);
+    const total = sum(from, to);
     const a = sum(from, from);
     const b = sum(to, to);
-    const rows = [...now].map(([key, value]) => ({ key, label: key, value, change: from !== to ? b.get(key) / a.get(key) - 1 : null }))
-      .sort((p, q) => q.value - p.value);
-    hbars("#chart-states", rows, {
-      left: 40, rowH: 24,
-      tip: (d) => `<strong>${STATE_NAMES[d.key]}, ${from === to ? from : `${from}–${to}`}</strong><br>${fmt.number(d.value)} ${word(measure)}` +
-        (d.change == null ? "" : `<br>${signed(d.change)} from ${from} to ${to}`) +
-        (d.key === "NSW" ? "<br><em>2017: NSW changed how it counts admissions</em>" : d.key === "Vic" ? "<br><em>2012: Vic changed how it counts admissions</em>" : ""),
-    });
+    const info = new Map([...total].map(([k, v]) => [k, { total: v, change: b.get(k) / a.get(k) - 1 }]));
+    const valueOf = (k) => (show === "change" ? info.get(k).change : info.get(k).total);
+    const maxAbs = d3.max([...info.values()], (d) => Math.abs(d.change)) || 0.01;
+    const maxTotal = d3.max([...info.values()], (d) => d.total);
+    const scale = show === "change"
+      ? d3.scaleDiverging([-maxAbs, 0, maxAbs], d3.interpolatePuOr)
+      : d3.scaleSequential([0, maxTotal], colours.sequential);
+    const range = from === to ? from : `${from}–${to}`;
+
+    const width = widthOf(sel);
+    const height = Math.round(width * 0.78);
+    const svg = wrap.append("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("width", "100%").attr("role", "group")
+      .attr("aria-label", show === "change"
+        ? `Map of ${word(measure)} change from ${from} to ${to} by state`
+        : `Map of ${word(measure)} by state, ${range}`);
+    const path = d3.geoPath(d3.geoMercator().fitExtent([[6, 6], [width - 40, height - 52]], geo));
+    const tip = (k) => `<strong>${STATE_NAMES[k]}, ${range}</strong><br>${fmt.number(info.get(k).total)} ${word(measure)}` +
+      (from !== to ? `<br>${signed(info.get(k).change)} from ${from} to ${to}` : "") +
+      (BREAKS[k] ? `<br><em>${BREAKS[k]}</em>` : "");
+    const shapes = svg.append("g").selectAll("path").data(geo.features).join("path")
+      .attr("class", "state").attr("d", path).attr("fill", (ft) => scale(valueOf(ft.properties.state)));
+    interactive(shapes.datum((ft) => ft.properties.state), tip);
+
+    // Labels: ACT is tiny, so its label sits off the coast with a short leader line.
+    const isDark = (c) => d3.hsl(c).l < 0.5;
+    const act = geo.features.find((ft) => ft.properties.state === "ACT");
+    const [ax, ay] = path.centroid(act);
+    svg.append("line").attr("class", "note-line").attr("x1", ax).attr("y1", ay).attr("x2", ax + 20).attr("y2", ay + 3);
+    svg.append("g").selectAll("text").data(geo.features).join("text")
+      .attr("class", (ft) => (ft.properties.state === "ACT" ? "map-label act" : `map-label${isDark(scale(valueOf(ft.properties.state))) ? " light" : ""}`))
+      .attr("text-anchor", (ft) => (ft.properties.state === "ACT" ? "start" : "middle"))
+      .attr("x", (ft) => (ft.properties.state === "ACT" ? ax + 22 : path.centroid(ft)[0]))
+      .attr("y", (ft) => (ft.properties.state === "ACT" ? ay + 6 : path.centroid(ft)[1] + (ft.properties.state === "Vic" ? 4 : 0)))
+      .attr("dy", "0.35em").text((ft) => ft.properties.state);
+
+    // Legend
+    const lw = Math.min(220, width - 20);
+    const lg = svg.append("g").attr("transform", `translate(${(width - lw) / 2},${height - 34})`);
+    const [lo, hi] = show === "change" ? [-maxAbs, maxAbs] : [0, maxTotal];
+    const grad = lg.append("defs").append("linearGradient").attr("id", "states-grad");
+    d3.range(0, 1.01, 0.1).forEach((t) => grad.append("stop").attr("offset", `${t * 100}%`).attr("stop-color", scale(lo + t * (hi - lo))));
+    lg.append("text").attr("class", "legend-title").attr("y", -6).text(show === "change" ? `Change, ${from} to ${to}` : `${word(measure)[0].toUpperCase()}${word(measure).slice(1)}, ${range}`);
+    lg.append("rect").attr("width", lw).attr("height", 9).attr("rx", 3).attr("fill", "url(#states-grad)");
+    lg.append("g").attr("transform", "translate(0,9)")
+      .call(d3.axisBottom(d3.scaleLinear([lo, hi], [0, lw])).ticks(4).tickSize(3).tickFormat(show === "change" ? signed : compact))
+      .call((g) => g.select(".domain").remove());
+    d3.select("#card-states-off").text(f.states.show === "change" && from === to ? "Change needs two different years, so the map shows the total for that year." : "");
   };
 
   /* ================= Remoteness ================= */
-  yearCtl("remote");
+  // Same lines as the Where page: growth index (2011 = 100) by default, counts by toggle.
+  segCtl("remote", "mode", "Scale", [{ label: "Growth (2011 = 100)", value: "index" }, { label: "Count", value: "count" }]);
   measureCtl("remote");
+  const AREAS = ["Major Cities", "Regional", "Remote"];
+  const areaColour = (a) => (a === "Major Cities" ? colours.main : a === "Remote" ? colours.highlight : colours.muted);
   draw.remote = function () {
-    const { year, measure } = f.remote;
-    const rows = ["Major Cities", "Regional", "Remote"].map((key) => ({ key, label: key, value: d3.sum(remote.filter((d) => inYear(year)(d) && d.remoteness === key), (d) => d[measure]) }));
-    const total = d3.sum(rows, (d) => d.value);
-    hbars("#chart-remote", rows, {
-      left: 92, rowH: 40,
-      tip: (d) => `<strong>${d.key}, ${yearText(year)}</strong><br>${fmt.number(d.value)} ${word(measure)} (${fmt.percent(d.value / total)})`,
-    });
+    const sel = "#chart-remote";
+    const { mode, measure } = f.remote;
+    const byArea = d3.group(remote.filter((d) => AREAS.includes(d.remoteness)), (d) => d.remoteness);
+    const base = new Map(AREAS.map((k) => [k, byArea.get(k).find((d) => d.Year === 2011)[measure]]));
+    const val = (d) => (mode === "index" ? (d[measure] / base.get(d.remoteness)) * 100 : d[measure]);
+    const { svg, g, width, height } = makeSvg(sel, { height: 230, margin: { top: 22, right: 92, bottom: 24, left: 40 } });
+    svg.attr("aria-label", `Line chart of ${word(measure)} in Major Cities, Regional and Remote areas, 2011 to 2021${mode === "index" ? ", as growth since 2011" : ""}`);
+    const x = d3.scaleLinear([2011, 2021], [0, width]);
+    const maxV = d3.max(remote.filter((d) => AREAS.includes(d.remoteness)), val);
+    const y = d3.scaleLinear([0, mode === "index" ? Math.max(130, maxV) : maxV], [height, 0]).nice();
+    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).tickValues([2011, 2016, 2021]).tickFormat(d3.format("d")));
+    g.append("g").call(d3.axisLeft(y).ticks(4).tickFormat(mode === "index" ? d3.format("d") : compact));
+    g.append("text").attr("class", "legend-title").attr("x", -32).attr("y", -10).text(mode === "index" ? "2011 = 100" : `${word(measure)} a year`);
+    if (mode === "index") g.append("line").attr("class", "note-line").attr("x1", 0).attr("x2", width).attr("y1", y(100)).attr("y2", y(100));
+    const line = d3.line().x((d) => x(d.Year)).y((d) => y(val(d)));
+    for (const a of AREAS) {
+      const rows = byArea.get(a).sort((p, q) => p.Year - q.Year);
+      g.append("path").datum(rows).attr("fill", "none").attr("stroke", areaColour(a)).attr("stroke-width", a === "Regional" ? 2 : 2.5).attr("d", line);
+      const dots = g.selectAll(null).data(rows).join("circle")
+        .attr("cx", (d) => x(d.Year)).attr("cy", (d) => y(val(d))).attr("r", 3).attr("fill", areaColour(a));
+      interactive(dots, (d) => `<strong>${a}, ${d.Year}</strong><br>${fmt.number(d[measure])} ${word(measure)}` +
+        (mode === "index" ? `<br>Index ${Math.round(val(d))} (2011 = 100)` : ""));
+      const last = rows[rows.length - 1];
+      const ch = last[measure] / base.get(a) - 1;
+      g.append("text").attr("class", "end-label").attr("x", width + 6).attr("y", y(val(last))).attr("dy", "0.35em")
+        .attr("fill", areaColour(a)).text(`${a === "Major Cities" ? "Cities" : a} ${signed(ch)}`);
+    }
   };
 
   /* ================= Months ================= */
   yearCtl("months");
+  // Same calendar heatmap as the Over time page: one row per year, one cell per month, cividis colour.
+  // Picking a year outlines that row; April 2020 (the lowest month) is always outlined in pink.
   draw.months = function () {
     const sel = "#chart-months";
     const { year } = f.months;
+    const years = YEARS;
+    const narrow = widthOf(sel) < 300;
+    const { svg, g, width, height } = makeSvg(sel, { height: 250, margin: { top: 18, right: 4, bottom: 4, left: 36 } });
+    const x = d3.scaleBand(d3.range(1, 13), [0, width]).padding(0.08);
+    const y = d3.scaleBand(years, [0, height]).padding(0.1);
+    const colour = d3.scaleSequential(colours.sequential).domain(d3.extent(months, (d) => d.Hospitalisations));
+    const lowest = d3.least(months, (d) => d.Hospitalisations);
+    svg.attr("aria-label", `Heatmap of hospitalisations for each month from 2011 to 2021. Lowest: ${MONTHS[lowest.month_num - 1]} ${lowest.Year}.`);
+    g.selectAll("text.m").data(d3.range(1, 13)).join("text").attr("class", "lab m")
+      .attr("x", (m) => x(m) + x.bandwidth() / 2).attr("y", -6).attr("text-anchor", "middle").text((m) => MONTHS[m - 1][0]);
+    g.selectAll("text.y").data(years).join("text").attr("class", "lab y")
+      .attr("x", -6).attr("y", (yr) => y(yr) + y.bandwidth() / 2).attr("dy", "0.35em").attr("text-anchor", "end")
+      .attr("font-weight", (yr) => (yr === year ? 700 : null)).text((yr) => (narrow ? `'${String(yr).slice(2)}` : yr));
+    const cells = g.selectAll("rect.cell").data(months).join("rect").attr("class", "cell")
+      .attr("x", (d) => x(d.month_num)).attr("y", (d) => y(d.Year)).attr("width", x.bandwidth()).attr("height", y.bandwidth()).attr("rx", 2)
+      .attr("fill", (d) => colour(d.Hospitalisations)).attr("opacity", (d) => (year == null || d.Year === year ? 1 : 0.35));
+    interactive(cells, (d) => {
+      const avg = d3.mean(months.filter((o) => o.month_num === d.month_num), (o) => o.Hospitalisations);
+      const diff = d.Hospitalisations / avg - 1;
+      return `<strong>${MONTHS[d.month_num - 1]} ${d.Year}</strong><br>${fmt.number(d.Hospitalisations)} hospitalisations<br>${diff >= 0 ? "+" : ""}${Math.round(diff * 100)}% vs the average ${MONTHS[d.month_num - 1]}`;
+    });
+    g.append("rect").attr("x", x(lowest.month_num) - 2).attr("y", y(lowest.Year) - 2).attr("width", x.bandwidth() + 4).attr("height", y.bandwidth() + 4)
+      .attr("rx", 3).attr("fill", "none").attr("stroke", colours.highlight).attr("stroke-width", 2.5).attr("pointer-events", "none");
     const r = months.filter(inYear(year));
-    const n = year == null ? 11 : 1;
-    const rows = d3.range(1, 13).map((m) => ({ m, v: d3.sum(r.filter((d) => d.month_num === m), (d) => d.Hospitalisations) / n }));
-    const { svg, g, width, height } = makeSvg(sel, { height: 200, margin: { top: 8, right: 4, bottom: 24, left: 36 } });
-    const x = d3.scaleBand(rows.map((d) => d.m), [0, width]).padding(0.18);
-    const y = d3.scaleLinear([0, d3.max(rows, (d) => d.v)], [height, 0]).nice();
-    const top = d3.greatest(rows, (d) => d.v);
-    const low = d3.least(rows, (d) => d.v);
-    svg.attr("aria-label", `Column chart of hospitalisations by month, ${yearText(year)}. Busiest: ${MONTHS[top.m - 1]}. Quietest: ${MONTHS[low.m - 1]}.`);
-    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).tickFormat((m) => MONTHS[m - 1][0]));
-    g.append("g").call(d3.axisLeft(y).ticks(4).tickFormat(compact));
-    const rects = g.selectAll("rect").data(rows).join("rect")
-      .attr("x", (d) => x(d.m)).attr("width", x.bandwidth()).attr("y", (d) => y(d.v)).attr("height", (d) => height - y(d.v)).attr("rx", 2)
-      .attr("fill", (d) => (d === top ? colours.highlight : d === low ? colours.muted : colours.main));
-    interactive(rects, (d) => `<strong>${MONTHS[d.m - 1]}, ${yearText(year)}</strong><br>${fmt.number(Math.round(d.v))} hospitalisations${year == null ? " a year on average" : ""}`);
-    d3.select("#card-months-note").text(`Busiest: ${MONTHS[top.m - 1]} (pink). Quietest: ${MONTHS[low.m - 1]} (grey).`);
+    const n = year == null ? years.length : 1;
+    const avg = d3.range(1, 13).map((m) => ({ m, v: d3.sum(r.filter((d) => d.month_num === m), (d) => d.Hospitalisations) / n }));
+    const top = d3.greatest(avg, (d) => d.v);
+    const low = d3.least(avg, (d) => d.v);
+    d3.select("#card-months-note").text(`Pink box: ${MONTHS[lowest.month_num - 1]} ${lowest.Year}, the lowest month (COVID-19). ${yearText(year)}: busiest ${MONTHS[top.m - 1]}, quietest ${MONTHS[low.m - 1]}.`);
   };
 
   /* ================= First Nations ================= */
   yearCtl("fn", "from", "From");
   yearCtl("fn", "to", "To");
   measureCtl("fn");
+  // Same index lines as the Who page: both groups start at 100 in the From year.
   draw.fn = function () {
     fixRange("fn");
     d3.selectAll("#fn-controls select").each(function (d, i) { this.value = i === 0 ? f.fn.from : f.fn.to; });
     const { from, to, measure } = f.fn;
-    const rows = ["First Nations people", "Non-Indigenous"].map((key) => {
-      const r = fn.filter((d) => d.fn_status === key);
-      const a = d3.sum(r.filter((d) => d.Year === from), (d) => d[measure]);
-      const b = d3.sum(r.filter((d) => d.Year === to), (d) => d[measure]);
-      return { key, label: short(key), a, b, change: from !== to ? b / a - 1 : null };
+    const sel = "#chart-fn";
+    d3.select(sel).selectAll("*").remove();
+    if (from === to) { d3.select("#card-fn-off").text("Pick two different years to see growth."); return; }
+    d3.select("#card-fn-off").text("");
+    const GROUPS = ["First Nations people", "Non-Indigenous"];
+    const colour = (gr) => (gr === GROUPS[0] ? colours.highlight : colours.muted);
+    const series = GROUPS.map((group) => {
+      const byYear = d3.rollups(fn.filter((d) => d.fn_status === group && d.Year >= from && d.Year <= to), (v) => d3.sum(v, (d) => d[measure]), (d) => d.Year)
+        .sort((p, q) => p[0] - q[0]);
+      const base = byYear[0][1];
+      return { group, values: byYear.map(([Year, count]) => ({ group, Year, count, index: (count / base) * 100 })) };
     });
-    const wrap = d3.select("#chart-fn");
-    wrap.selectAll("*").remove();
-    const items = wrap.append("div").attr("class", "fn-grid").selectAll("div").data(rows).join("div").attr("class", "fn-item");
-    items.append("div").attr("class", "fn-change").style("color", (d, i) => (i === 0 ? colours.highlight : null))
-      .text((d) => (d.change == null ? "–" : signed(d.change)));
-    items.append("div").attr("class", "fn-label").text((d) => d.label);
-    items.append("div").attr("class", "fn-total").text((d) => (d.change == null ? "Pick two different years" : `${fmt.number(d.a)} → ${fmt.number(d.b)} ${word(measure)}`));
+    const all = series.flatMap((x) => x.values);
+    const { svg, g, width, height } = makeSvg(sel, { height: 230, margin: { top: 22, right: 96, bottom: 24, left: 36 } });
+    svg.attr("aria-label", `Line chart of ${word(measure)} growth for First Nations and non-Indigenous people, ${from} to ${to}`);
+    const x = d3.scaleLinear([from, to], [0, width]);
+    const y = d3.scaleLinear([Math.min(80, d3.min(all, (d) => d.index)), Math.max(120, d3.max(all, (d) => d.index))], [height, 0]).nice();
+    const ticks = to - from <= 3 ? d3.range(from, to + 1) : [from, Math.round((from + to) / 2), to];
+    g.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat(d3.format("d")));
+    g.append("g").call(d3.axisLeft(y).ticks(4));
+    g.append("text").attr("class", "legend-title").attr("x", -28).attr("y", -10).text(`${from} = 100`);
+    g.append("line").attr("class", "note-line").attr("x1", 0).attr("x2", width).attr("y1", y(100)).attr("y2", y(100));
+    const line = d3.line().x((d) => x(d.Year)).y((d) => y(d.index));
+    for (const sr of series.slice().reverse()) {
+      g.append("path").datum(sr.values).attr("fill", "none").attr("stroke", colour(sr.group)).attr("stroke-width", sr.group === GROUPS[0] ? 2.5 : 2).attr("d", line);
+      const dots = g.selectAll(null).data(sr.values).join("circle").attr("cx", (d) => x(d.Year)).attr("cy", (d) => y(d.index)).attr("r", 3).attr("fill", colour(sr.group));
+      interactive(dots, (d) => `<strong>${short(d.group)}, ${d.Year}</strong><br>${fmt.number(d.count)} ${word(measure)}<br>Index ${Math.round(d.index)} (${from} = 100)`);
+    }
+    // End labels, pushed apart if the lines finish close together
+    const ends = series.map((sr) => { const l = sr.values[sr.values.length - 1]; return { group: sr.group, y: y(l.index), change: l.index / 100 - 1 }; })
+      .sort((p, q) => p.y - q.y);
+    if (ends[1].y - ends[0].y < 30) { const mid = (ends[0].y + ends[1].y) / 2; ends[0].y = mid - 15; ends[1].y = mid + 15; }
+    for (const e of ends) {
+      g.append("text").attr("class", "end-label").attr("x", width + 6).attr("y", e.y - 7).attr("dy", "0.35em").attr("fill", colour(e.group)).text(short(e.group));
+      g.append("text").attr("class", "end-label").attr("x", width + 6).attr("y", e.y + 7).attr("dy", "0.35em").attr("fill", colour(e.group)).text(signed(e.change));
+    }
   };
 
   /* ---------------- Draw everything ---------------- */

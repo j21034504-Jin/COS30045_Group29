@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  dashboard.html — Dashboard page: every main chart on one screen with shared filters.
+  dashboard.html — Dashboard page: every main chart on one screen, each with its own filters.
   Owner: Chong Jin Cheng. Made from template.html.
   GenAI note: template generated with Claude (Anthropic) and reviewed by Group 29.
 -->
@@ -26,6 +26,20 @@
     .seg button { font: inherit; font-size: 0.85rem; border: none; background: none; color: var(--c-text-soft); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
     .seg button[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); font-weight: 600; }
 
+    /* State map (same look as the Where page) */
+    #chart-states .state { stroke: var(--c-surface); stroke-width: 1; outline: none; }
+    #chart-states .state:hover, #chart-states .state:focus-visible { stroke: var(--c-text); stroke-width: 2; }
+    .chart svg text.map-label { font-size: 10px; font-weight: 700; pointer-events: none; fill: #000; }
+    .chart svg text.map-label.light { fill: #fff; }
+    .chart svg text.map-label.act { fill: var(--c-text); } /* ACT label sits on the page background */
+    .chart svg .note-line { stroke: var(--c-text-soft); stroke-dasharray: 4 4; }
+    .chart svg text.end-label { font-size: 11px; font-weight: 600; }
+    .chart svg text.legend-title { font-size: 11px; fill: var(--c-text-soft); }
+
+    /* Colour key for the stacked bars */
+    .key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.78rem; color: var(--c-text-soft); margin: 4px 0 6px; }
+    .key-item i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
     /* Filters sit under each chart title */
     .card-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 10px; }
     .ctl { display: inline-flex; align-items: center; gap: 6px; }
@@ -46,6 +60,8 @@
     .kpi-card .kpi .value { font-size: 1.8rem; }
     .kpi-card .kpi .label { min-height: 0; font-size: 0.82rem; }
     /* Dashboard grid: 12 columns on desktop, one column on phones */
+    /* The dashboard uses more of a wide screen than the story pages (header and footer widen with it) */
+    body[data-page="dashboard"] .container { max-width: 1560px; }
     .dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; padding: 8px 0 40px; }
     .dash > * { min-width: 0; }
     .dash .kpi-row { grid-column: 1 / -1; }
@@ -70,17 +86,13 @@
     .brush .selection { fill: var(--c-main); fill-opacity: 0.15; stroke: var(--c-main); }
     .brush .overlay { cursor: crosshair; }
 
-    .fn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 8px; }
-    .fn-change { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; color: var(--c-text); }
-    .fn-label { color: var(--c-text); font-weight: 600; }
-    .fn-total { color: var(--c-text-soft); font-size: 0.85rem; }
     .tips { margin: 0; padding-left: 1.1em; color: var(--c-text-soft); font-size: 0.92rem; }
     .tips li { margin-bottom: 6px; }
     .tips strong { color: var(--c-text); }
 
     @media (max-width: 1000px) { .span-4 { grid-column: span 6; } .span-8 { grid-column: 1 / -1; } .kpi-card { grid-template-columns: 1fr; } }
     @media (max-width: 700px) { .span-8, .span-6, .span-4 { grid-column: 1 / -1; } }
-    @media (max-width: 640px) { .dash .kpi-row { grid-template-columns: 1fr 1fr; gap: 10px; } .dash .kpi { padding: 12px 8px; } .dash .kpi .value { font-size: 1.4rem; } .fn-change { font-size: 2rem; } }
+    @media (max-width: 640px) { .dash .kpi-row { grid-template-columns: 1fr 1fr; gap: 10px; } .dash .kpi { padding: 12px 8px; } .dash .kpi .value { font-size: 1.4rem; } }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
   </style>
 </head>
@@ -156,26 +168,27 @@
         <h2 id="card-hit-title">What people hit</h2>
         <p class="question">Share of hospitalisations by what the person collided with.</p>
         <div class="card-controls" id="hit-controls"></div>
+        <div class="key" id="card-hit-key"></div>
         <div class="chart" id="chart-hit"></div>
         <p class="off" id="card-hit-off" aria-live="polite"></p>
       </article>
       <article class="card span-4" aria-labelledby="card-remote-title">
         <h2 id="card-remote-title">Cities, regions, remote</h2>
-        <p class="question">Where the injured person lives.</p>
+        <p class="question">Is growth faster in cities or the bush? Lines show where the injured person lives.</p>
         <div class="card-controls" id="remote-controls"></div>
         <div class="chart" id="chart-remote"></div>
         <p class="off" id="card-remote-off" aria-live="polite"></p>
       </article>
       <article class="card span-4" aria-labelledby="card-states-title">
         <h2 id="card-states-title">States and territories</h2>
-        <p class="question">Hover a state for its change between the two years.</p>
+        <p class="question">Which states rose or fell? Orange went up, purple went down. Hover for exact numbers.</p>
         <div class="card-controls" id="states-controls"></div>
         <div class="chart" id="chart-states"></div>
         <p class="off" id="card-states-off" aria-live="polite"></p>
       </article>
       <article class="card span-4" aria-labelledby="card-months-title">
         <h2 id="card-months-title">Busiest months</h2>
-        <p class="question">Hospitalisations by month (a yearly average for all years).</p>
+        <p class="question">Is there a season, and what happened in 2020? Darker is fewer cases.</p>
         <div class="card-controls" id="months-controls"></div>
         <div class="chart" id="chart-months"></div>
         <p class="caveat" id="card-months-note"></p>
@@ -183,7 +196,7 @@
       </article>
       <article class="card span-4" aria-labelledby="card-fn-title">
         <h2 id="card-fn-title">First Nations growth</h2>
-        <p class="question">How the count changed between two years, against non-Indigenous Australians.</p>
+        <p class="question">Are First Nations cases growing faster? Both lines start at 100.</p>
         <div class="card-controls" id="fn-controls"></div>
         <div class="chart" id="chart-fn"></div>
         <p class="off" id="card-fn-off" aria-live="polite"></p>
@@ -203,3 +216,4 @@
   <script src="assets/js/pages/dashboard.js"></script>
 </body>
 </html>
+
